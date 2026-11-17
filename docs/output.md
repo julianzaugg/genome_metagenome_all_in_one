@@ -491,7 +491,7 @@ samples, and raw-read community profiling (`sylph/`, `singlem/`), gated by the s
 final dereplicated bin representatives (the same set `09_coverm_bins/` maps the main
 samples to) plus the same bases-mapped assessment (unless `--skip_mapping_assessment`).
 `gene_catalogue_mapping/` is the same DIAMOND-blastx-then-SingleM-normalize approach as
-`23_rpkm/`, run separately against whichever gene catalogue tier is in play (the
+`23_rpkm/` (same unit: gene coverage relative to single-copy marker coverage x100), run separately against whichever gene catalogue tier is in play (the
 expanded one if `--reference_genomes`/`--comparison_assemblies` built one, otherwise
 the samples-only one) — its own SingleM marker blast is recomputed, since it's a
 different set of reads. Like `23_rpkm/`, it uses each sample's clean R1 reads only.
@@ -518,8 +518,15 @@ is set while `--reference_genomes` is unset, the expanded catalogue still gets b
   representative.
 - `12_gene_catalogue/gene_catalogue_membership.tsv` — which predicted gene
   (namespaced `<sample>___<gene>`) maps to each catalogue cluster.
-- `23_rpkm/gene_catalogue_rpkm_per_gene_normalised.tsv` — gene-catalogue RPKM
-  normalized by each sample's mean SingleM marker-gene RPKM.
+- `23_rpkm/gene_catalogue_rpkm_per_gene_normalised.tsv` — gene coverage relative to
+  single-copy marker coverage x100: gene RPKM divided by the sample's mean SingleM
+  marker-gene RPKM, times 100. A gene present once in every genome reads about 100
+  (gene copies per genome x 100). Gene and marker RPKM use the same total `N` per
+  sample, the number of filtered R1 reads given to both DIAMOND searches
+  (`23_rpkm/read_counts/`), so `N` cancels in this table.
+- `23_rpkm/rpkm_sample_totals.tsv` — per sample: `N_reads`, `C_gene_hit_reads` (reads
+  hitting the gene catalogue), `T_marker_hit_reads` (reads hitting any SingleM marker)
+  and `markers_detected` (markers in the mean).
 - `23_rpkm/gene_catalogue_mapped_reads_per_gene.tsv` — selected R1 DIAMOND read
   counts per catalogue gene and sample.
 - `23_rpkm/singlem_sample_rpkm.tsv` and `23_rpkm/singlem_rpkm_means.tsv` —

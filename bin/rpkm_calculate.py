@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Calculate gene-catalogue RPKM normalized by SingleM marker-gene RPKM."""
+"""Calculate gene-catalogue abundance relative to single-copy SingleM marker genes.
+
+Gene and marker RPKM share one total per sample, N = reads given to both DIAMOND
+searches, so RPKM = count / (length_kb * N / 1e6) for genes and markers alike.
+Normalised value = gene RPKM / mean marker RPKM x 100 (gene copies per genome x 100).
+"""
 
 import argparse
 import csv
@@ -59,7 +64,29 @@ def iter_blast_paths(blast_dir):
                 yield Path(root) / filename
 
 
-def calculate_singlem(singlem_blast_dir, marker_lengths):
+class MissingReadCount(Exception):
+    pass
+
+
+def read_total(read_counts, sample):
+    total = read_counts.get(sample, 0)
+    if total <= 0:
+        raise MissingReadCount(sample)
+    return total
+
+
+def load_read_counts(paths):
+    """Read [sample, num_reads] TSVs into {sample: N}."""
+    counts = {}
+    for path in paths:
+        for row in read_tsv(path):
+            sample = row.get("sample")
+            if sample:
+                counts[sample] = int(as_float(row.get("num_reads")))
+    return counts
+
+
+def calculate_singlem(singlem_blast_dir, marker_lengths, read_counts):
     sample_marker_counts = defaultdict(int)
     sample_totals = defaultdict(int)
 
@@ -76,7 +103,7 @@ def calculate_singlem(singlem_blast_dir, marker_lengths):
     sample_values = defaultdict(list)
     for sample, marker in sorted(sample_marker_counts):
         read_count = sample_marker_counts[(sample, marker)]
-        total = sample_totals[sample]
+        total = read_total(read_counts, sample)
         avg_len = marker_lengths.get(marker, 0)
         denominator = (avg_len * 3 / 1000) * (total / 1_000_000)
         rpkm = read_count / denominator if denominator else 0.0
@@ -91,10 +118,12 @@ def calculate_singlem(singlem_blast_dir, marker_lengths):
         means[sample] = mean
         mean_rows.append({"sample": sample, "Mean_rpkm": f"{mean:.12g}"})
 
-    return singlem_rows, mean_rows, means
+    marker_hits = dict(sample_totals)
+    markers_detected = {sample: len(values) for sample, values in sample_values.items()}
+    return singlem_rows, mean_rows, means, marker_hits, markers_detected
 
 
-def calculate_gene_tables(gene_blast, singlem_means):
+def calculate_gene_tables(gene_blast, singlem_means, read_counts):
     gene_counts = defaultdict(int)
     gene_lengths = {}
     sample_totals = defaultdict(int)
@@ -127,7 +156,7 @@ def calculate_gene_tables(gene_blast, singlem_means):
             count = gene_counts.get((gene, sample), 0)
             count_row[sample] = str(count)
 
-            total = sample_totals.get(sample, 0)
+            total = read_total(read_counts, sample)
             denominator = (gene_len * 3 / 1000) * (total / 1_000_000)
             rpkm = count / denominator if denominator else 0.0
             singlem_mean = singlem_means.get(sample, 0.0)
@@ -138,7 +167,7 @@ def calculate_gene_tables(gene_blast, singlem_means):
         norm_rows.append(norm_row)
 
     fields = ["Gene_ID"] + ordered_samples
-    return fields, norm_rows, count_rows, ordered_samples
+    return fields, norm_rows, count_rows, ordered_samples, dict(sample_totals)
 
 
 def main():
@@ -146,6 +175,10 @@ def main():
     parser.add_argument("--singlem-blast-dir", required=True)
     parser.add_argument("--marker-lengths", required=True)
     parser.add_argument("--gene-blast", required=True)
+    parser.add_argument(
+        "--read-counts", required=True, nargs="+",
+        help="TSV file(s) with columns sample, num_reads: reads given to both DIAMOND searches",
+    )
     parser.add_argument("--outdir", default=".")
     args = parser.parse_args()
 
@@ -153,8 +186,21 @@ def main():
     outdir.mkdir(parents=True, exist_ok=True)
 
     marker_lengths = load_marker_lengths(args.marker_lengths)
-    singlem_rows, mean_rows, singlem_means = calculate_singlem(args.singlem_blast_dir, marker_lengths)
-    gene_fields, norm_rows, count_rows, gene_samples = calculate_gene_tables(args.gene_blast, singlem_means)
+    read_counts = load_read_counts(args.read_counts)
+    try:
+        singlem_rows, mean_rows, singlem_means, marker_hits, markers_detected = calculate_singlem(
+            args.singlem_blast_dir, marker_lengths, read_counts
+        )
+        gene_fields, norm_rows, count_rows, gene_samples, gene_hits = calculate_gene_tables(
+            args.gene_blast, singlem_means, read_counts
+        )
+    except MissingReadCount as err:
+        print(
+            f"ERROR: No positive read count in --read-counts for sample {err}. "
+            "Every sample with DIAMOND hits needs the number of reads given to DIAMOND.",
+            file=sys.stderr,
+        )
+        return 1
 
     missing_normalisers = [
         sample for sample in gene_samples
@@ -175,6 +221,21 @@ def main():
     write_tsv(outdir / "singlem_rpkm_means.tsv", ["sample", "Mean_rpkm"], mean_rows)
     write_tsv(outdir / "gene_catalogue_rpkm_per_gene_normalised.tsv", gene_fields, norm_rows)
     write_tsv(outdir / "gene_catalogue_mapped_reads_per_gene.tsv", gene_fields, count_rows)
+    total_rows = [
+        {
+            "sample": sample,
+            "N_reads": read_counts[sample],
+            "C_gene_hit_reads": gene_hits.get(sample, 0),
+            "T_marker_hit_reads": marker_hits.get(sample, 0),
+            "markers_detected": markers_detected.get(sample, 0),
+        }
+        for sample in sorted(set(marker_hits) | set(gene_hits))
+    ]
+    write_tsv(
+        outdir / "rpkm_sample_totals.tsv",
+        ["sample", "N_reads", "C_gene_hit_reads", "T_marker_hit_reads", "markers_detected"],
+        total_rows,
+    )
 
     return 0
 

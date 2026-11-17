@@ -33,6 +33,7 @@ include { MAPPING_ASSESS as MAPPING_ASSESS_COMPARISON;
           MAPPING_ASSESS as MAPPING_ASSESS_COMPARISON_ONT }  from '../../modules/local/mapping_assessment'
 include {
     RPKM_FILTER_READS as RPKM_FILTER_READS_COMPARISON;
+    RPKM_COUNT_READS as RPKM_COUNT_READS_COMPARISON;
     RPKM_SINGLEM_MARKERS as RPKM_SINGLEM_MARKERS_COMPARISON;
     RPKM_PREBUILT_SINGLEM_MARKERS as RPKM_PREBUILT_SINGLEM_MARKERS_COMPARISON;
     RPKM_DIAMOND_MAKEDB as RPKM_DIAMOND_MAKEDB_COMPARISON;
@@ -167,7 +168,11 @@ workflow COMPARISON_READS {
     if (run_gene_mapping && !long_reads) {
         ch_rpkm_r1 = ch_clean.map { meta, r -> [ meta, meta.single_end ? r : r[0] ] }
         RPKM_FILTER_READS_COMPARISON(ch_rpkm_r1, min_read_length)
-        ch_versions = ch_versions.mix(RPKM_FILTER_READS_COMPARISON.out.versions)
+        RPKM_COUNT_READS_COMPARISON(RPKM_FILTER_READS_COMPARISON.out.reads)
+        ch_read_counts = RPKM_COUNT_READS_COMPARISON.out.counts.map { meta, counts -> counts }.collect()
+        ch_versions = ch_versions
+            .mix(RPKM_FILTER_READS_COMPARISON.out.versions)
+            .mix(RPKM_COUNT_READS_COMPARISON.out.versions)
 
         if (singlem_marker_dbs && singlem_marker_lengths) {
             RPKM_PREBUILT_SINGLEM_MARKERS_COMPARISON(singlem_marker_dbs, singlem_marker_lengths)
@@ -204,7 +209,8 @@ workflow COMPARISON_READS {
         RPKM_CALCULATE_COMPARISON(
             RPKM_DIAMOND_SINGLEM_COMPARISON.out.blast_dir.collect(),
             ch_marker_lengths,
-            RPKM_COLLATE_GENE_BLAST_COMPARISON.out.blast
+            RPKM_COLLATE_GENE_BLAST_COMPARISON.out.blast,
+            ch_read_counts
         )
         ch_gene_rpkm = RPKM_CALCULATE_COMPARISON.out.normalised_rpkm
         ch_versions = ch_versions.mix(RPKM_CALCULATE_COMPARISON.out.versions)

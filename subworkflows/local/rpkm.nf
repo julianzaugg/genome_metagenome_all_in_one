@@ -4,6 +4,7 @@
 
 include {
     RPKM_FILTER_READS;
+    RPKM_COUNT_READS;
     RPKM_SINGLEM_MARKERS;
     RPKM_PREBUILT_SINGLEM_MARKERS;
     RPKM_DIAMOND_MAKEDB;
@@ -34,7 +35,10 @@ workflow RPKM {
 
     main:
     RPKM_FILTER_READS(reads, min_read_length)
-    ch_versions = RPKM_FILTER_READS.out.versions
+    // N = reads given to BOTH DIAMOND searches; gene and marker RPKM share it.
+    RPKM_COUNT_READS(RPKM_FILTER_READS.out.reads)
+    ch_read_counts = RPKM_COUNT_READS.out.counts.map { meta, counts -> counts }.collect()
+    ch_versions = RPKM_FILTER_READS.out.versions.mix(RPKM_COUNT_READS.out.versions)
     if (singlem_marker_dbs && singlem_marker_lengths) {
         RPKM_PREBUILT_SINGLEM_MARKERS(singlem_marker_dbs, singlem_marker_lengths)
         ch_marker_dbs = RPKM_PREBUILT_SINGLEM_MARKERS.out.marker_dbs
@@ -69,7 +73,8 @@ workflow RPKM {
     RPKM_CALCULATE(
         RPKM_DIAMOND_SINGLEM.out.blast_dir.collect(),
         ch_marker_lengths,
-        RPKM_COLLATE_GENE_BLAST.out.blast
+        RPKM_COLLATE_GENE_BLAST.out.blast,
+        ch_read_counts
     )
     ch_versions = ch_versions.mix(RPKM_CALCULATE.out.versions)
 
@@ -88,7 +93,8 @@ workflow RPKM {
         RPKM_CALCULATE_EXPANDED(
             RPKM_DIAMOND_SINGLEM.out.blast_dir.collect(),
             ch_marker_lengths,
-            RPKM_COLLATE_GENE_BLAST_EXPANDED.out.blast
+            RPKM_COLLATE_GENE_BLAST_EXPANDED.out.blast,
+            ch_read_counts
         )
         ch_exp_normalised = RPKM_CALCULATE_EXPANDED.out.normalised_rpkm
         ch_exp_mapped     = RPKM_CALCULATE_EXPANDED.out.mapped_reads

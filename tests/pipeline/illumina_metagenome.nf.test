@@ -24,6 +24,7 @@ nextflow_pipeline {
             assert workflow.trace.tasks().any { it.name.contains('SPADES') }
             assert workflow.trace.tasks().any { it.name.contains('COVERM_CONTIG') }
             assert workflow.trace.tasks().any { it.name.contains('CHECKV_CLUSTER') }
+            assert workflow.trace.tasks().any { it.name.contains('RPKM_COUNT_READS') }
             assert workflow.trace.tasks().any { it.name.contains('RPKM_CALCULATE') }
             // numbered output dirs exist
             assert path("$outputDir/00_read_stats").exists()
@@ -36,6 +37,7 @@ nextflow_pipeline {
             assert path("$outputDir/23_rpkm/singlem_rpkm_means.tsv").exists()
             assert path("$outputDir/23_rpkm/gene_catalogue_rpkm_per_gene_normalised.tsv").exists()
             assert path("$outputDir/23_rpkm/gene_catalogue_mapped_reads_per_gene.tsv").exists()
+            assert path("$outputDir/23_rpkm/rpkm_sample_totals.tsv").exists()
         }
     }
 

@@ -34,6 +34,35 @@ process RPKM_FILTER_READS {
     """
 }
 
+process RPKM_COUNT_READS {
+    tag   { meta.id }
+    label 'process_low'
+
+    input:
+    tuple val(meta), path(read)
+
+    output:
+    tuple val(meta), path("${meta.id}.rpkm_read_count.tsv"), emit: counts
+    path 'versions.yml', emit: versions
+
+    script:
+    """
+    n=\$(seqkit stats --tabular --threads ${task.cpus} ${read} | awk -F '\\t' 'NR==2 {print \$4}')
+    printf 'sample\\tnum_reads\\n%s\\t%s\\n' "${meta.id}" "\${n}" > ${meta.id}.rpkm_read_count.tsv
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        seqkit: \$(seqkit version 2>&1 | sed 's/^seqkit //')
+    END_VERSIONS
+    """
+
+    stub:
+    """
+    printf 'sample\\tnum_reads\\n%s\\t1000000\\n' "${meta.id}" > ${meta.id}.rpkm_read_count.tsv
+    echo '"${task.process}": {seqkit: stub}' > versions.yml
+    """
+}
+
 process RPKM_SINGLEM_MARKERS {
     tag   { metapackage.simpleName }
     label 'process_low'
@@ -314,12 +343,14 @@ process RPKM_CALCULATE {
     path(singlem_blast_dirs, stageAs: 'singlem_marker_blast/*')
     path(marker_lengths)
     path(gene_blast)
+    path(read_counts, stageAs: 'read_counts/*')
 
     output:
     path 'singlem_sample_rpkm.tsv',                     emit: singlem_rpkm
     path 'singlem_rpkm_means.tsv',                      emit: singlem_means
     path 'gene_catalogue_rpkm_per_gene_normalised.tsv', emit: normalised_rpkm
     path 'gene_catalogue_mapped_reads_per_gene.tsv',    emit: mapped_reads
+    path 'rpkm_sample_totals.tsv',                      emit: sample_totals
     path 'versions.yml',                                emit: versions
 
     script:
@@ -328,6 +359,7 @@ process RPKM_CALCULATE {
         --singlem-blast-dir singlem_marker_blast \\
         --marker-lengths ${marker_lengths} \\
         --gene-blast ${gene_blast} \\
+        --read-counts read_counts/* \\
         --outdir .
 
     cat <<-END_VERSIONS > versions.yml
@@ -346,6 +378,8 @@ process RPKM_CALCULATE {
     echo -e "gene1\\t100" >> gene_catalogue_rpkm_per_gene_normalised.tsv
     echo -e "Gene_ID\\tSAMPLE_A" > gene_catalogue_mapped_reads_per_gene.tsv
     echo -e "gene1\\t1" >> gene_catalogue_mapped_reads_per_gene.tsv
+    echo -e "sample\\tN_reads\\tC_gene_hit_reads\\tT_marker_hit_reads\\tmarkers_detected" > rpkm_sample_totals.tsv
+    echo -e "SAMPLE_A\\t1000000\\t1\\t1\\t1" >> rpkm_sample_totals.tsv
     echo '"${task.process}": {python: stub}' > versions.yml
     """
 }
