@@ -226,6 +226,7 @@
                 "slurm_account":     { "type": "string", "default": "a_ace", "description": "SLURM account for -profile bunya/bunya_gpu jobs." },
                 "slurm_qos":         { "type": "string", "default": "normal", "description": "SLURM QoS for CPU jobs under -profile bunya (Bunya requires one on every job)." },
                 "slurm_gpu_qos":     { "type": "string", "default": "gpu", "description": "SLURM QoS for GPU (dorado) jobs under -profile bunya_gpu." },
+                "task_scratch":      { "type": ["string", "boolean"], "default": "false", "description": "Where each task runs while working: true = the node's $TMPDIR (outputs copied back to the work dir), false = directly in its work dir, or a path. -profile bunya sets true." },
                 "bunya_gpu_options": { "type": "string", "default": "--gres=gpu:1 --constraint=cuda40gb --batch=cuda40gb", "description": "SLURM GPU request for dorado jobs under -profile bunya_gpu. The default 40 GB class (A100/H100 MIG slices) queues far less than '--gres=gpu:h100:1'." }
             }
         },

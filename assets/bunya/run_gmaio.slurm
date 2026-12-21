@@ -26,7 +26,7 @@ export NXF_HOME=$REPO/.nextflow NXF_APPTAINER_CACHEDIR=$REPO/.apptainer_cache \
 mkdir -p $RUN && cd $RUN
 
 # The work dir must be on shared scratch (task jobs run on other nodes); each task itself
-# runs in its node's $TMPDIR (process.scratch) and copies back only its outputs.
+# runs in its node's $TMPDIR (--task_scratch true, the bunya default) and copies back only its outputs.
 nextflow run $REPO -profile bunya -ansi-log false -resume \
     --mode illumina_metagenome --input $RUN/samplesheet.csv \
     --outdir $RUN/results -w $RUN/work \

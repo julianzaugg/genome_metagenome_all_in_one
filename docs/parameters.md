@@ -162,6 +162,7 @@ These three are accepted (they validate and won't error) but have no effect
 | `--max_cpus` | `16` | CPU ceiling applied to every process via `process.resourceLimits`. |
 | `--max_memory` | `128.GB` | Memory ceiling applied to every process. |
 | `--max_time` | `72.h` | Time ceiling applied to every process. |
+| `--task_scratch` | `false` (`bunya`: `true`) | Where each task runs while working: `true` = the node's `$TMPDIR`, copying only declared outputs back to the work directory; `false` = directly in its work directory; or a path, in which each task gets a temporary folder. |
 
 Finer-grained tuning (per-label CPU/memory in `conf/base.config`, or
 tool-specific `ext.args` in `conf/modules.config` that aren't exposed as a
