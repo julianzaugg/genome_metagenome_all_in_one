@@ -80,7 +80,7 @@ nextflow run . -profile bunya --mode illumina_metagenome \
   --gtdbtk_db /scratch/project/a_ace/db/gtdbtk/official/release226 \
   --checkm2_db /scratch/project/a_ace/db/checkm2_data/1.0.2/CheckM2_database \
   --singlem_metapackage /scratch/project/a_ace/db/singlem_packages/S6.5.0.GTDB_r232.metapackage_20260319.smpkg.zb \
-  --sylph_db /scratch/project/a_ace/db/sylph/gtdb-r232-c200-dbv1.syldb \
+  --sylph_db /scratch/project/a_ace/db/sylph/gtdb-r232-c200-dbv2.syl2db \
   --dram_db /scratch/project/a_ace/db/DRAM_1.4.6
 ```
 

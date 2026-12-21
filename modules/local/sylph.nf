@@ -40,7 +40,7 @@ process SYLPH_PROFILE {
 
     input:
     path(sketches)   // per-sample .sylsp (names kept — sylph detects sketches by .sylsp)
-    path(dbs)        // one or more .syldb files (chosen via params.sylph_db glob)
+    path(dbs)        // one or more .syldb / .syl2db files (params.sylph_db glob; may be mixed)
 
     output:
     path 'sylph_profile.tsv', emit: profile
@@ -71,7 +71,7 @@ process SYLPH_TAX {
 
     input:
     path(profile)
-    path(metadata)   // one or more *_metadata.tsv.gz matching the .syldb files used
+    path(metadata)   // one or more *_metadata.tsv.gz matching the databases used
 
     output:
     path 'merged_relative_abundance.tsv', emit: relative

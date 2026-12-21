@@ -10,7 +10,7 @@ include { SINGLEM_PIPE }                           from '../../modules/local/sin
 workflow READ_PROFILING {
     take:
     reads               // [ meta, reads ]
-    sylph_db            // collected list of .syldb files
+    sylph_db            // collected list of .syldb / .syl2db files
     sylph_tax_metadata  // collected list of *_metadata.tsv.gz (may be empty)
     singlem_metapackage // path
     run_sylph           // bool
