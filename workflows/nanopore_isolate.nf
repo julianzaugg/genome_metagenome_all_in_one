@@ -105,6 +105,7 @@ workflow NANOPORE_ISOLATE {
             ch_hybrid_polish_in = by_id(ch_assembly)
                 .join(by_id(ch_short))
                 .map { _id, meta, assembly, _short_meta, reads -> [ meta, assembly, reads ] }
+                .filter { meta, _assembly, _reads -> meta.has_short_reads }
             POLYPOLISH(ch_hybrid_polish_in)
             ch_no_short = ch_assembly.filter { meta, _assembly -> !meta.has_short_reads }
             ch_assembly = ch_no_short.mix(POLYPOLISH.out.assembly)

@@ -19,10 +19,10 @@ Concise guide for working in this repo. Keep this file minimal.
   `--comparison_assemblies`). `nextflow_schema.json` — params.
 
 ## Run
-Use Nextflow **25.04.x** (matches Bunya and the Linux server); the minimum is 24.04.
-Pin locally with `export NXF_VER=25.04.6`.
-Config and scripts follow Nextflow's strict syntax: keep `NXF_VER=26.04.4 nextflow lint .` free of errors (top-level helpers are functions, not closures; no `switch`; `channel.`, not `Channel.`).
-On 26+ the strict parser passes command-line values as strings (`--skip_x false` is the truthy string `'false'`; validation rejects it), so there use `NXF_SYNTAX_PARSER=v1` or a `-params-file` until the pipeline moves to Nextflow >= 25.10 with nf-schema >= 2.7.2, which casts them.
+Use Nextflow **26.10.x** (`manifest.nextflowVersion = '!>=26.10.0'`), pinned with `export NXF_VER=26.10.8` and the Nextflow launcher (not a site module).
+Scripts and config follow the strict syntax: keep `nextflow lint .` free of errors (top-level helpers are functions, not closures; no `switch`; `channel.`, not `Channel.`).
+Parameters: defaults in `nextflow.config` (and profiles), types in the `params {}` block of `main.nf`, docs in `nextflow_schema.json`.
+A new parameter goes in all three; the typed block is what converts command-line values (`--skip_x false` to a real `false`) and rejects unknown ones.
 ```bash
 # wiring check, no real tools (needs DB params set, e.g. on a server)
 nextflow run . -profile test,local --mode illumina_metagenome \

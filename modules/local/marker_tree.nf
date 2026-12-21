@@ -24,9 +24,6 @@ process MARKER_TREE_PREP {
     path '*.closest_references.tsv',  emit: closest,    optional: true
     path 'versions.yml',              emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def checkm2_arg = checkm2_report ? "--checkm2 ${checkm2_report}" : ''
     def acc_arg     = accessions     ? "--accessions ${accessions}"  : ''
@@ -72,9 +69,6 @@ process MARKER_TREE_VERYFASTTREE {
     tuple val(domain), path("${domain}.treefile"), emit: tree
     path 'versions.yml',                           emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def args = task.ext.args ?: ''
     """
@@ -105,9 +99,6 @@ process MARKER_TREE_IQTREE {
     tuple val(domain), path("${domain}.treefile"), emit: tree, optional: true
     tuple val(domain), path("${domain}.*"),        emit: outputs
     path 'versions.yml',                           emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

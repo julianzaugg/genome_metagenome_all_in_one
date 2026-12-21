@@ -156,9 +156,6 @@ process POLYPOLISH {
     tuple val(meta), path("${meta.id}.polypolished.fasta"), emit: assembly
     path 'versions.yml',                                    emit: versions
 
-    when:
-    meta.has_short_reads
-
     script:
     def args = task.ext.args ?: ''
     """

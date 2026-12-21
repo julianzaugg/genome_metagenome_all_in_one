@@ -26,9 +26,6 @@ process GTDBTK_RESTORE_NAMES {
     tuple val(meta), path("${prefix}/classify/*.summary.tsv"),    emit: summary
     path 'versions.yml',                                          emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     prefix = task.ext.prefix ?: "${meta.id}"
     """

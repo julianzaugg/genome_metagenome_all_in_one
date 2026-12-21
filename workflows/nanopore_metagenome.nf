@@ -258,6 +258,7 @@ workflow NANOPORE_METAGENOME {
                 .map { meta, assembly -> [ meta.id, meta, assembly ] }
                 .join(ch_short.map { meta, reads -> [ meta.id, reads ] })
                 .map { _id, meta, assembly, reads -> [ meta, assembly, reads ] }
+                .filter { meta, _assembly, _reads -> meta.has_short_reads }
             POLYPOLISH(ch_polypolish_in)
             ch_assembly = ch_assembly.filter { meta, _assembly -> !meta.has_short_reads }
                 .mix(POLYPOLISH.out.assembly)

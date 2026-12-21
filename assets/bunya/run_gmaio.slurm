@@ -19,7 +19,14 @@ REPO=/scratch/user/$USER/gmaio          # pipeline checkout (with containers/*.s
 RUN=/scratch/user/$USER/gmaio_runs/run1 # work + results; any scratch fileset with room
 DB=/scratch/user/$USER/databases        # reference databases
 
-module load nextflow/25.04.6
+# Nextflow 26.10 via the official launcher (the site module is older): fetched once, then pinned.
+export NXF_VER=26.10.8
+NF=$HOME/bin/nextflow
+if [[ ! -x $NF ]]; then
+    mkdir -p $HOME/bin
+    curl -fsSL -o $NF https://github.com/nextflow-io/nextflow/releases/download/v$NXF_VER/nextflow
+    chmod +x $NF
+fi
 # Nextflow state and image caches on scratch: /home is 50 GB.
 export NXF_HOME=$REPO/.nextflow NXF_APPTAINER_CACHEDIR=$REPO/.apptainer_cache \
        APPTAINER_CACHEDIR=$REPO/.apptainer_cache APPTAINER_TMPDIR=$TMPDIR NXF_OPTS="-Xms512m -Xmx3g"
@@ -27,7 +34,7 @@ mkdir -p $RUN && cd $RUN
 
 # The work dir must be on shared scratch (task jobs run on other nodes); each task itself
 # runs in its node's $TMPDIR (--task_scratch true, the bunya default) and copies back only its outputs.
-nextflow run $REPO -profile bunya -ansi-log false -resume \
+$NF run $REPO -profile bunya -ansi-log false -resume \
     --mode illumina_metagenome --input $RUN/samplesheet.csv \
     --outdir $RUN/results -w $RUN/work \
     --host_ref $DB/host/host.fa.gz \

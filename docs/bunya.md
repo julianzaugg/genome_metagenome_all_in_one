@@ -61,6 +61,5 @@ Tested on Bunya: basecalling, demultiplexing and polishing of dorado's own test 
 
 ## Nextflow version
 
-Use the Bunya module `nextflow/25.04.6` (the pipeline needs at least 24.04).
-The scripts follow Nextflow's strict syntax and run on Nextflow 26 too.
-But 26's strict parser passes command-line values as strings, so `--skip_x false` would be the truthy string `'false'` (parameter validation rejects it); on 26, set `NXF_SYNTAX_PARSER=v1` or give the parameters in a `-params-file`.
+The pipeline needs Nextflow 26.10 or later; Bunya's `nextflow` modules are older (25.04.6 at most, 2026-12-21).
+The template therefore downloads the official Nextflow launcher once into `~/bin/nextflow` and pins the version with `NXF_VER=26.10.8`; the launcher fetches that release on first use, inside the job (compute nodes have internet), and Bunya's Java 17 runs it.

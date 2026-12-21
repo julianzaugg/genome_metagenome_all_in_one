@@ -4,7 +4,7 @@
     "title": "gmaio pipeline parameters",
     "description": "Genome & metagenome all-in-one: isolate/metagenome x Illumina/Nanopore",
     "type": "object",
-    "defs": {
+    "$defs": {
         "core": {
             "title": "Core options",
             "type": "object",
@@ -235,19 +235,19 @@
             "type": "object",
             "properties": {
                 "validate_params": { "type": "boolean", "default": true, "hidden": true },
-                "help":            { "type": "boolean", "hidden": true }
+                "help": { "type": ["string", "boolean"], "hidden": true, "description": "Show the help message; --help <param> shows one parameter's details." }
             }
         }
     },
     "allOf": [
-        { "$ref": "#/defs/core" },
-        { "$ref": "#/defs/containers" },
-        { "$ref": "#/defs/databases" },
-        { "$ref": "#/defs/steps" },
-        { "$ref": "#/defs/tool_choice" },
-        { "$ref": "#/defs/nanopore" },
-        { "$ref": "#/defs/isolate_comparative" },
-        { "$ref": "#/defs/resources" },
-        { "$ref": "#/defs/generic" }
+        { "$ref": "#/$defs/core" },
+        { "$ref": "#/$defs/containers" },
+        { "$ref": "#/$defs/databases" },
+        { "$ref": "#/$defs/steps" },
+        { "$ref": "#/$defs/tool_choice" },
+        { "$ref": "#/$defs/nanopore" },
+        { "$ref": "#/$defs/isolate_comparative" },
+        { "$ref": "#/$defs/resources" },
+        { "$ref": "#/$defs/generic" }
     ]
 }
