@@ -11,6 +11,10 @@ include { GENOMAD_PROCESS }                 from '../../modules/local/genomad_pr
 include { CHECKV_ENDTOEND }                 from '../../modules/nf-core/checkv/endtoend/main'
 include { CHECKV_COLLATE; CHECKV_CLUSTER }  from '../../modules/local/checkv_cluster'
 
+def justfiles(ch) {
+    return ch.map { _meta, f -> f }.collect()
+}
+
 workflow MOBILE_ELEMENTS {
     take:
     assemblies   // [ meta, fasta ] per sample
@@ -22,7 +26,6 @@ workflow MOBILE_ELEMENTS {
     // GENOMAD_ENDTOEND emits versions via topic: versions (handled globally)
 
     // collect each geNomad per-sample output across samples (drop meta)
-    def justfiles = { ch -> ch.map { meta, f -> f }.collect() }
     GENOMAD_PROCESS(
         justfiles(GENOMAD_ENDTOEND.out.virus_fasta),
         justfiles(GENOMAD_ENDTOEND.out.plasmid_fasta),

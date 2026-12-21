@@ -15,7 +15,7 @@ process SEQKIT_STATS {
 
     script:
     def files = reads instanceof Collection ? reads : [reads]
-    def quoted_files = files.collect { "\"${it}\"" }.join(' ')
+    def quoted_files = files.collect { f -> "\"${f}\"" }.join(' ')
     """
     seqkit stats --tabular --all ${quoted_files} > ${meta.id}.${stage}.seqkit_stats.tsv
 

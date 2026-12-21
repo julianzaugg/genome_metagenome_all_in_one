@@ -355,7 +355,7 @@ process RPKM_CALCULATE {
 
     script:
     """
-    python ${projectDir}/bin/rpkm_calculate.py \\
+    rpkm_calculate.py \\
         --singlem-blast-dir singlem_marker_blast \\
         --marker-lengths ${marker_lengths} \\
         --gene-blast ${gene_blast} \\

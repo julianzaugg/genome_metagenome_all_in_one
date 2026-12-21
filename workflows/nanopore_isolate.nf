@@ -21,7 +21,15 @@ include { READ_STAT_REPORT }      from '../modules/local/read_stat_report'
 include { FASTQ_GZIP_TEST }       from '../modules/local/validate'
 include { DUMP_SOFTWARE_VERSIONS } from '../modules/local/dump_software_versions'
 
-def optpath = { p -> p ? file(p, checkIfExists: true) : [] }
+def optpath(p) {
+    return p ? file(p, checkIfExists: true) : []
+}
+
+// Long-read tuples carry single_end:true and short-read tuples do not, so the two
+// streams are joined on meta.id, never on the whole meta map.
+def by_id(ch) {
+    return ch.map { meta, f -> [ meta.id, meta, f ] }
+}
 
 workflow NANOPORE_ISOLATE {
 
@@ -33,9 +41,9 @@ workflow NANOPORE_ISOLATE {
     INPUT_CHECK(params.input, params.mode)
 
     ch_direct_long = INPUT_CHECK.out.reads_long
-        .filter { meta, reads -> !params.force_dorado_basecalling || !meta.has_pod5 }
+        .filter { meta, _reads -> !params.force_dorado_basecalling || !meta.has_pod5 }
     ch_pod5_basecall = INPUT_CHECK.out.pod5
-        .filter { meta, pod5 -> params.force_dorado_basecalling || !meta.has_long_reads }
+        .filter { meta, _pod5 -> params.force_dorado_basecalling || !meta.has_long_reads }
 
     LONG_READ_QC(
         ch_direct_long,
@@ -48,11 +56,11 @@ workflow NANOPORE_ISOLATE {
         !params.skip_qc
     )
     ch_long = LONG_READ_QC.out.reads
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
         .mix(INPUT_CHECK.out.versions)
         .mix(LONG_READ_QC.out.versions)
 
-    ch_short = Channel.empty()
+    ch_short = channel.empty()
     if (!params.skip_qc) {
         FASTP(INPUT_CHECK.out.reads_short.map { meta, reads -> [ meta, reads, [] ] }, false, false, false)
         ch_short = FASTP.out.reads
@@ -67,22 +75,18 @@ workflow NANOPORE_ISOLATE {
     // bases-mapped percentages and the report's *_percent columns. Long- and
     // short-read mappings each divide by their own platform's raw totals.
     ch_raw_stats = LONG_READ_QC.out.stats
-        .filter { meta, stage, t -> stage == 'raw_long' }
-        .map { meta, stage, t -> [ meta, t ] }
+        .filter { _meta, stage, _t -> stage == 'raw_long' }
+        .map { meta, _stage, t -> [ meta, t ] }
     SEQKIT_STATS(INPUT_CHECK.out.reads_short.map { meta, reads -> [ meta, 'raw_short', reads ] })
-    ch_raw_stats_sr = SEQKIT_STATS.out.stats.map { meta, stage, t -> [ meta, t ] }
+    ch_raw_stats_sr = SEQKIT_STATS.out.stats.map { meta, _stage, t -> [ meta, t ] }
     ch_versions = ch_versions.mix(SEQKIT_STATS.out.versions)
 
-    // Long-read tuples carry single_end:true and short-read tuples do not, so the two
-    // streams are joined on meta.id, never on the whole meta map.
-    def by_id = { ch -> ch.map { meta, f -> [ meta.id, meta, f ] } }
+    ch_scaffold_counts = channel.value([])
+    ch_scaffold_sr     = channel.value([])
+    ch_assess          = channel.empty()
+    ch_assess_genomes  = channel.empty()
 
-    ch_scaffold_counts = Channel.value([])
-    ch_scaffold_sr     = Channel.value([])
-    ch_assess          = Channel.empty()
-    ch_assess_genomes  = Channel.empty()
-
-    ch_assembly = Channel.empty()
+    ch_assembly = channel.empty()
     if (!params.skip_assembly) {
         AUTOCYCLER_ASSEMBLE(ch_long, params.long_read_type)
         ch_assembly = AUTOCYCLER_ASSEMBLE.out.assembly
@@ -100,9 +104,9 @@ workflow NANOPORE_ISOLATE {
         if (!params.skip_polypolish) {
             ch_hybrid_polish_in = by_id(ch_assembly)
                 .join(by_id(ch_short))
-                .map { id, meta, assembly, short_meta, reads -> [ meta, assembly, reads ] }
+                .map { _id, meta, assembly, _short_meta, reads -> [ meta, assembly, reads ] }
             POLYPOLISH(ch_hybrid_polish_in)
-            ch_no_short = ch_assembly.filter { meta, assembly -> !meta.has_short_reads }
+            ch_no_short = ch_assembly.filter { meta, _assembly -> !meta.has_short_reads }
             ch_assembly = ch_no_short.mix(POLYPOLISH.out.assembly)
             ch_versions = ch_versions.mix(POLYPOLISH.out.versions)
         }
@@ -121,14 +125,14 @@ workflow NANOPORE_ISOLATE {
     }
     if (params.run_checkm1) {
         CHECKM1_LINEAGEWF(
-            ch_assembly.map { meta, fasta -> fasta }.collect(),
+            ch_assembly.map { _meta, fasta -> fasta }.collect(),
             file(params.checkm1_db, checkIfExists: true)
         )
         ch_versions = ch_versions.mix(CHECKM1_LINEAGEWF.out.versions)
     }
 
     GENOME_TAXONOMY_QC(
-        ch_assembly.map { meta, fasta -> fasta }.collect(),
+        ch_assembly.map { _meta, fasta -> fasta }.collect(),
         ch_assembly,
         params.skip_taxonomy ? [] : file(params.gtdbtk_db, checkIfExists: true),
         optpath(params.genomespot_models),
@@ -137,7 +141,7 @@ workflow NANOPORE_ISOLATE {
         params.run_genomespot,
         params.run_barrnap,
         params.run_dram_bins,
-        Channel.value([]),   // no external reference genomes in isolate mode
+        channel.value([]),   // no external reference genomes in isolate mode
         false                // no USERREF_ prefix to restore
     )
     ch_versions = ch_versions.mix(GENOME_TAXONOMY_QC.out.versions)
@@ -172,10 +176,10 @@ workflow NANOPORE_ISOLATE {
         COVERM_CONTIG_SR(
             by_id(ch_assembly)
                 .join(by_id(ch_short))
-                .map { id, meta, scaffolds, short_meta, reads -> [ short_meta, reads, scaffolds ] }
+                .map { _id, _meta, scaffolds, short_meta, reads -> [ short_meta, reads, scaffolds ] }
         )
-        ch_scaffold_counts = COVERM_CONTIG_ONT.out.counts.map { meta, t -> t }.collect().ifEmpty([])
-        ch_scaffold_sr     = COVERM_CONTIG_SR.out.counts.map { meta, t -> t }.collect().ifEmpty([])
+        ch_scaffold_counts = COVERM_CONTIG_ONT.out.counts.map { _meta, t -> t }.collect().ifEmpty([])
+        ch_scaffold_sr     = COVERM_CONTIG_SR.out.counts.map { _meta, t -> t }.collect().ifEmpty([])
         ch_versions = ch_versions
             .mix(COVERM_CONTIG_ONT.out.versions)
             .mix(COVERM_CONTIG_SR.out.versions)
@@ -190,11 +194,11 @@ workflow NANOPORE_ISOLATE {
                 'Scaffolds_SR'
             )
             ch_assess = ch_assess
-                .mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.sample_stats.map { m, t -> t })
-                .mix(MAPPING_ASSESS_SCAFFOLDS_SR.out.sample_stats.map { m, t -> t })
+                .mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.sample_stats.map { _m, t -> t })
+                .mix(MAPPING_ASSESS_SCAFFOLDS_SR.out.sample_stats.map { _m, t -> t })
             ch_assess_genomes = ch_assess_genomes
-                .mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.genome_stats.map { m, t -> t })
-                .mix(MAPPING_ASSESS_SCAFFOLDS_SR.out.genome_stats.map { m, t -> t })
+                .mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.genome_stats.map { _m, t -> t })
+                .mix(MAPPING_ASSESS_SCAFFOLDS_SR.out.genome_stats.map { _m, t -> t })
             ch_versions = ch_versions.mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.versions, MAPPING_ASSESS_SCAFFOLDS_SR.out.versions)
         }
     }
@@ -202,7 +206,7 @@ workflow NANOPORE_ISOLATE {
     // --- Read-stat report (per-sample read tracking across all steps) ---
     READ_STAT_REPORT(
         'isolate',
-        LONG_READ_QC.out.stats.mix(SEQKIT_STATS.out.stats).map { meta, stage, t -> t }.collect(),
+        LONG_READ_QC.out.stats.mix(SEQKIT_STATS.out.stats).map { _meta, _stage, t -> t }.collect(),
         ch_scaffold_counts,
         ch_scaffold_sr,
         [],

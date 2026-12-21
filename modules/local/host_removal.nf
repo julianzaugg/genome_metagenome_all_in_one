@@ -88,7 +88,7 @@ process CLEANIFIER {
     script:
     def args  = task.ext.args ?: ''
     def input = meta.single_end ? "--fastq ${reads}" : "--fastq ${reads[0]} --pairs ${reads[1]}"
-    def index_file = index instanceof Collection ? index.find { it.name.endsWith('.filter') } : index
+    def index_file = index instanceof Collection ? index.find { f -> f.name.endsWith('.filter') } : index
     if (!index_file) {
         throw new IllegalArgumentException("Cleanifier index input must include a .filter file")
     }

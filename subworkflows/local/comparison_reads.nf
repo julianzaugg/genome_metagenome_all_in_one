@@ -67,18 +67,18 @@ workflow COMPARISON_READS {
     min_read_length
 
     main:
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
 
     // Raw-read totals -- the denominator MAPPING_ASSESS needs.
     SEQKIT_STATS_COMPARISON(reads.map { meta, r -> [ meta, 'raw', r ] })
-    ch_raw_stats = SEQKIT_STATS_COMPARISON.out.stats.map { meta, stage, t -> [ meta, t ] }
+    ch_raw_stats = SEQKIT_STATS_COMPARISON.out.stats.map { meta, _stage, t -> [ meta, t ] }
     ch_versions = ch_versions.mix(SEQKIT_STATS_COMPARISON.out.versions)
 
     // --- Community profiling (raw reads; mirrors READ_PROFILING) ---
-    ch_sylph_profile = Channel.empty()
+    ch_sylph_profile = channel.empty()
     if (run_sylph) {
         SYLPH_SKETCH_COMPARISON(reads)
-        ch_sketches = SYLPH_SKETCH_COMPARISON.out.sketch.map { meta, s -> s }.collect()
+        ch_sketches = SYLPH_SKETCH_COMPARISON.out.sketch.map { _meta, s -> s }.collect()
         SYLPH_PROFILE_COMPARISON(ch_sketches, sylph_db)
         ch_sylph_profile = SYLPH_PROFILE_COMPARISON.out.profile
         ch_versions = ch_versions
@@ -91,7 +91,7 @@ workflow COMPARISON_READS {
         }
     }
 
-    ch_singlem_profile = Channel.empty()
+    ch_singlem_profile = channel.empty()
     if (run_singlem) {
         ch_read_sets = reads.collect(flat: false)
         ch_singlem_forward = ch_read_sets.map { rows ->
@@ -138,7 +138,7 @@ workflow COMPARISON_READS {
     }
 
     // --- Map to the final dereplicated bin representatives ---
-    ch_bin_abundance = Channel.empty()
+    ch_bin_abundance = channel.empty()
     if (run_bin_mapping) {
         if (long_reads) {
             COVERM_GENOME_COMPARISON_ONT(ch_clean, bin_representatives)
@@ -164,12 +164,12 @@ workflow COMPARISON_READS {
 
     // --- Map to the gene catalogue (RPKM-style; own diamond db + own SingleM
     // marker blast, since these are different reads from the main RPKM run) ---
-    ch_gene_rpkm = Channel.empty()
+    ch_gene_rpkm = channel.empty()
     if (run_gene_mapping && !long_reads) {
         ch_rpkm_r1 = ch_clean.map { meta, r -> [ meta, meta.single_end ? r : r[0] ] }
         RPKM_FILTER_READS_COMPARISON(ch_rpkm_r1, min_read_length)
         RPKM_COUNT_READS_COMPARISON(RPKM_FILTER_READS_COMPARISON.out.reads)
-        ch_read_counts = RPKM_COUNT_READS_COMPARISON.out.counts.map { meta, counts -> counts }.collect()
+        ch_read_counts = RPKM_COUNT_READS_COMPARISON.out.counts.map { _meta, counts -> counts }.collect()
         ch_versions = ch_versions
             .mix(RPKM_FILTER_READS_COMPARISON.out.versions)
             .mix(RPKM_COUNT_READS_COMPARISON.out.versions)
@@ -195,7 +195,7 @@ workflow COMPARISON_READS {
             .combine(RPKM_DIAMOND_MAKEDB_COMPARISON.out.db)
             .map { meta, read, db -> [ meta, read, db ] }
         RPKM_DIAMOND_GENE_COMPARISON(ch_reads_for_gene)
-        RPKM_COLLATE_GENE_BLAST_COMPARISON(RPKM_DIAMOND_GENE_COMPARISON.out.blast.map { meta, blast -> blast }.collect())
+        RPKM_COLLATE_GENE_BLAST_COMPARISON(RPKM_DIAMOND_GENE_COMPARISON.out.blast.map { _meta, blast -> blast }.collect())
         ch_versions = ch_versions
             .mix(RPKM_DIAMOND_GENE_COMPARISON.out.versions)
             .mix(RPKM_COLLATE_GENE_BLAST_COMPARISON.out.versions)

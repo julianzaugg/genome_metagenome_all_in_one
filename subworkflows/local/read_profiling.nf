@@ -18,16 +18,16 @@ workflow READ_PROFILING {
     run_singlem         // bool
 
     main:
-    ch_sylph_profile = Channel.empty()
-    ch_sylph_rel     = Channel.empty()
-    ch_sylph_seq     = Channel.empty()
-    ch_singlem       = Channel.empty()
+    ch_sylph_profile = channel.empty()
+    ch_sylph_rel     = channel.empty()
+    ch_sylph_seq     = channel.empty()
+    ch_singlem       = channel.empty()
     ch_read_sets     = reads.collect(flat: false)
-    ch_versions      = Channel.empty()
+    ch_versions      = channel.empty()
 
     if (run_sylph) {
         SYLPH_SKETCH(reads)
-        ch_sketches = SYLPH_SKETCH.out.sketch.map { meta, s -> s }.collect()
+        ch_sketches = SYLPH_SKETCH.out.sketch.map { _meta, s -> s }.collect()
         SYLPH_PROFILE(ch_sketches, sylph_db)
         ch_sylph_profile = SYLPH_PROFILE.out.profile
         ch_versions = ch_versions.mix(SYLPH_SKETCH.out.versions)

@@ -47,9 +47,22 @@ include { FASTQ_GZIP_TEST }             from '../modules/local/validate'
 include { DUMP_SOFTWARE_VERSIONS }      from '../modules/local/dump_software_versions'
 
 // resolve a possibly-null db param to a path or an empty list (for optional inputs)
-def optpath = { p -> p ? file(p, checkIfExists: true) : [] }
+def optpath(p) {
+    return p ? file(p, checkIfExists: true) : []
+}
+
+// Each sample maps ITS reads to its own within-sample dereplication unit's reps.
+def joinReps(ch_clean, repsCh) {
+    return params.within_sample_dereplication == 'group'
+        ? ch_clean.map { meta, reads -> [ meta.group, meta, reads ] }
+              .combine(repsCh.map { m, r -> [ m.id, r ] }, by: 0)
+              .map { _grp, meta, reads, r -> [ meta, reads, r ] }
+        : ch_clean.join(repsCh)   // [meta, reads, reps]
+}
 // true if a gzipped FASTQ holds at least one byte of data (reads only its first byte)
-def gz_has_reads = { p -> p.withInputStream { s -> new java.util.zip.GZIPInputStream(s).read() != -1 } }
+def gz_has_reads(p) {
+    return p.withInputStream { s -> new java.util.zip.GZIPInputStream(s).read() != -1 }
+}
 
 workflow ILLUMINA_METAGENOME {
 
@@ -123,7 +136,7 @@ workflow ILLUMINA_METAGENOME {
     FASTQ_GZIP_TEST(INPUT_CHECK.out.reads_short)
     ch_reads = FASTQ_GZIP_TEST.out.reads
     ch_read_stats = ch_reads.map { meta, reads -> [ meta, 'raw', reads ] }
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
         .mix(INPUT_CHECK.out.versions)
         .mix(FASTQ_GZIP_TEST.out.versions)
 
@@ -139,22 +152,22 @@ workflow ILLUMINA_METAGENOME {
     }
 
     // --- Singletons for metaSPAdes -s (opt-in): fastp's unpaired survivors, R1 + R2 ---
-    ch_singletons = Channel.empty()
+    ch_singletons = channel.empty()
     if (use_singletons) {
         COLLECT_SINGLETONS(FASTP.out.reads_fail)
         ch_singletons = COLLECT_SINGLETONS.out.reads
-            .filter { meta, s -> gz_has_reads(s) }
+            .filter { _meta, s -> gz_has_reads(s) }
             .map { meta, s -> [ meta + [single_end: true], s ] }
     }
 
     // --- Read profiling (on raw reads, as per the bash workflow) ---
     // Check a database only when its step runs: the /srv/db defaults do not exist elsewhere (e.g. Bunya).
     ch_sylph_db = params.skip_sylph
-        ? Channel.value([])
-        : Channel.fromPath(params.sylph_db, checkIfExists: true).collect()
+        ? channel.value([])
+        : channel.fromPath(params.sylph_db, checkIfExists: true).collect()
     ch_sylph_tax_meta = !params.skip_sylph && params.sylph_tax_metadata
-        ? Channel.fromPath(params.sylph_tax_metadata, checkIfExists: true).collect()
-        : Channel.value([])
+        ? channel.fromPath(params.sylph_tax_metadata, checkIfExists: true).collect()
+        : channel.value([])
     singlem_pkg = params.skip_singlem ? [] : file(params.singlem_metapackage, checkIfExists: true)
     READ_PROFILING(
         ch_reads,
@@ -172,7 +185,7 @@ workflow ILLUMINA_METAGENOME {
         if (params.cleanifier_db) {
             def cleanifier_filter = file(params.cleanifier_db, checkIfExists: true)
             def cleanifier_info   = file(cleanifier_filter.toString().replaceAll(/\.filter$/, '.info'), checkIfExists: true)
-            ch_cleanifier_index = Channel.value([cleanifier_filter, cleanifier_info])
+            ch_cleanifier_index = channel.value([cleanifier_filter, cleanifier_info])
         } else {
             if (!params.host_ref) {
                 error "Host removal is enabled but neither --cleanifier_db nor --host_ref is set. Provide a Cleanifier .filter index, provide a FASTA with --host_ref to build one, or rerun with --skip_host_removal true."
@@ -187,7 +200,7 @@ workflow ILLUMINA_METAGENOME {
         ch_versions = ch_versions.mix(HOST_REMOVAL.out.versions)
         if (use_singletons) {
             CLEANIFIER_SINGLETONS(ch_singletons, ch_cleanifier_index)
-            ch_singletons = CLEANIFIER_SINGLETONS.out.reads.filter { meta, s -> gz_has_reads(s) }
+            ch_singletons = CLEANIFIER_SINGLETONS.out.reads.filter { _meta, s -> gz_has_reads(s) }
             ch_versions = ch_versions.mix(CLEANIFIER_SINGLETONS.out.versions)
         }
     } else {
@@ -201,27 +214,27 @@ workflow ILLUMINA_METAGENOME {
     // bases-mapped percentages (the pipeline always supplies totals, since
     // CoverM's --discard-unmapped cache never carries them itself).
     ch_raw_stats = SEQKIT_STATS.out.stats
-        .filter { meta, stage, t -> stage == 'raw' }
-        .map { meta, stage, t -> [ meta, t ] }
+        .filter { _meta, stage, _t -> stage == 'raw' }
+        .map { meta, _stage, t -> [ meta, t ] }
 
     // Read-stat report inputs (filled in as the relevant steps run)
-    ch_scaffold_counts = Channel.value([])
-    ch_repmag_abund    = Channel.value([])
-    ch_hq_reps         = Channel.value([])
-    ch_hq_repmag_abund = Channel.value([])
-    ch_hq_derep_abund  = Channel.value([])
-    ch_hq_ref_abund    = Channel.value([])
-    ch_ws_derep_abund  = Channel.value([])
-    ch_ws_hq_abund     = Channel.value([])
-    ch_assess          = Channel.empty()
-    ch_assess_genomes  = Channel.empty()
+    ch_scaffold_counts = channel.value([])
+    ch_repmag_abund    = channel.value([])
+    ch_hq_reps         = channel.value([])
+    ch_hq_repmag_abund = channel.value([])
+    ch_hq_derep_abund  = channel.value([])
+    ch_hq_ref_abund    = channel.value([])
+    ch_ws_derep_abund  = channel.value([])
+    ch_ws_hq_abund     = channel.value([])
+    ch_assess          = channel.empty()
+    ch_assess_genomes  = channel.empty()
 
     // --- External reference genomes (normalise + CheckM2 + protein prediction) ---
     if (params.reference_genomes) {
         // A single-alternative brace glob (*.{fasta}) matches nothing, so only brace multiple extensions.
         def ref_exts = params.reference_genome_extension.tokenize(',')*.trim()
         def ref_glob = ref_exts.size() == 1 ? "*.${ref_exts[0]}" : "*.{${ref_exts.join(',')}}"
-        ch_reference_files = Channel
+        ch_reference_files = channel
             .fromPath("${params.reference_genomes}/${ref_glob}", checkIfExists: true)
             .collect()
         REFERENCE_GENOMES(
@@ -234,15 +247,15 @@ workflow ILLUMINA_METAGENOME {
     }
 
     // --- Assembly (metaSPAdes) ---
-    ch_assembly = Channel.empty()
+    ch_assembly = channel.empty()
     if (!params.skip_assembly) {
         // [R1, R2] or, with --metaspades_singletons, [R1, R2, singletons] (patched module: -s).
         // Joined on id: the singletons carry single_end:true. Samples with none stay paired-only.
         ch_spades_in = ch_clean
             .map { meta, reads -> [ meta.id, meta, reads ] }
             .join(ch_singletons.map { meta, s -> [ meta.id, s ] }, remainder: true)
-            .filter { id, meta, reads, singles -> meta != null }
-            .map { id, meta, reads, singles -> [ meta, singles ? reads + [ singles ] : reads, [], [] ] }
+            .filter { _id, meta, _reads, _singles -> meta != null }
+            .map { _id, meta, reads, singles -> [ meta, singles ? reads + [ singles ] : reads, [], [] ] }
         SPADES(ch_spades_in, [], [])
         PREP_ASSEMBLY(SPADES.out.scaffolds)
         ch_assembly = PREP_ASSEMBLY.out.assembly    // [ meta, scaffolds.fasta ], scaffolds >= 500 bp
@@ -257,7 +270,7 @@ workflow ILLUMINA_METAGENOME {
                 .join(ch_clean)
                 .map { meta, scaffolds, reads -> [ meta, reads, scaffolds ] }
         )
-        ch_scaffold_counts = COVERM_CONTIG.out.counts.map { meta, t -> t }.collect().ifEmpty([])
+        ch_scaffold_counts = COVERM_CONTIG.out.counts.map { _meta, t -> t }.collect().ifEmpty([])
         ch_versions = ch_versions.mix(COVERM_CONTIG.out.versions)
 
         if (!params.skip_mapping_assessment) {
@@ -265,8 +278,8 @@ workflow ILLUMINA_METAGENOME {
                 COVERM_CONTIG.out.bams.join(COVERM_CONTIG.out.contig_map).join(ch_raw_stats),
                 'Scaffolds'
             )
-            ch_assess         = ch_assess.mix(MAPPING_ASSESS_SCAFFOLDS.out.sample_stats.map { m, t -> t })
-            ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_SCAFFOLDS.out.genome_stats.map { m, t -> t })
+            ch_assess         = ch_assess.mix(MAPPING_ASSESS_SCAFFOLDS.out.sample_stats.map { _m, t -> t })
+            ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_SCAFFOLDS.out.genome_stats.map { _m, t -> t })
             ch_versions = ch_versions.mix(MAPPING_ASSESS_SCAFFOLDS.out.versions)
         }
     }
@@ -282,7 +295,7 @@ workflow ILLUMINA_METAGENOME {
         )
         // all renamed bins across samples; this is the canonical bin set for
         // CheckM, dereplication, read mapping, and downstream taxonomy/QC.
-        AVIARY_COLLECT_BINS(AVIARY_RECOVER.out.bins.map { meta, bins -> bins }.flatten().collect())
+        AVIARY_COLLECT_BINS(AVIARY_RECOVER.out.bins.map { _meta, bins -> bins }.flatten().collect())
         ch_all_bins = AVIARY_COLLECT_BINS.out.bins
         ch_versions = ch_versions
             .mix(AVIARY_RECOVER.out.versions)
@@ -290,14 +303,14 @@ workflow ILLUMINA_METAGENOME {
 
         // CheckM on ALL bins (pre-dereplication). CheckM2 drives clustering; both
         // CheckM1 and CheckM2 feed the high-quality-representative selection.
-        ch_checkm2_tsv = Channel.value([])
-        ch_checkm1_tsv = Channel.value([])
+        ch_checkm2_tsv = channel.value([])
+        ch_checkm1_tsv = channel.value([])
         if (!params.skip_checkm) {
             CHECKM2_PREDICT(
                 ch_all_bins.map { bins -> [ [id: 'all_bins'], bins ] },
                 [ [:], file(params.checkm2_db) ]
             )
-            ch_checkm2_tsv = CHECKM2_PREDICT.out.checkm2_tsv.map { m, t -> t }
+            ch_checkm2_tsv = CHECKM2_PREDICT.out.checkm2_tsv.map { _m, t -> t }
             // CHECKM2_PREDICT emits versions via topic: versions (collected globally below)
         }
         if (params.run_checkm1) {
@@ -325,20 +338,11 @@ workflow ILLUMINA_METAGENOME {
             COVERM_CLUSTER_HQ_WS(ch_ws_bins, ck2, ck1)
             ch_versions = ch_versions.mix(COVERM_CLUSTER_WS.out.versions, COVERM_CLUSTER_HQ_WS.out.versions)
 
-            // each sample maps ITS reads to its own unit's reps
-            def joinReps = { repsCh ->
-                params.within_sample_dereplication == 'group'
-                    ? ch_clean.map { meta, reads -> [ meta.group, meta, reads ] }
-                          .combine(repsCh.map { m, r -> [ m.id, r ] }, by: 0)
-                          .map { grp, meta, reads, r -> [ meta, reads, r ] }
-                    : ch_clean.join(repsCh)   // [meta, reads, reps]
-            }
-
             if (!params.skip_read_mapping) {
-                COVERM_GENOME_WS_DEREP(joinReps(COVERM_CLUSTER_WS.out.representatives))
-                COVERM_GENOME_WS_HQ(joinReps(COVERM_CLUSTER_HQ_WS.out.representatives))
-                ch_ws_derep_abund = COVERM_GENOME_WS_DEREP.out.abundance.map { m, t -> t }.collect().ifEmpty([])
-                ch_ws_hq_abund    = COVERM_GENOME_WS_HQ.out.abundance.map { m, t -> t }.collect().ifEmpty([])
+                COVERM_GENOME_WS_DEREP(joinReps(ch_clean, COVERM_CLUSTER_WS.out.representatives))
+                COVERM_GENOME_WS_HQ(joinReps(ch_clean, COVERM_CLUSTER_HQ_WS.out.representatives))
+                ch_ws_derep_abund = COVERM_GENOME_WS_DEREP.out.abundance.map { _m, t -> t }.collect().ifEmpty([])
+                ch_ws_hq_abund    = COVERM_GENOME_WS_HQ.out.abundance.map { _m, t -> t }.collect().ifEmpty([])
                 ch_versions = ch_versions.mix(COVERM_GENOME_WS_DEREP.out.versions, COVERM_GENOME_WS_HQ.out.versions)
 
                 if (!params.skip_mapping_assessment) {
@@ -351,11 +355,11 @@ workflow ILLUMINA_METAGENOME {
                         'PerSample_HQ_MAGs'
                     )
                     ch_assess = ch_assess
-                        .mix(MAPPING_ASSESS_WS_DEREP.out.sample_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_WS_HQ.out.sample_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_DEREP.out.sample_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_HQ.out.sample_stats.map { _m, t -> t })
                     ch_assess_genomes = ch_assess_genomes
-                        .mix(MAPPING_ASSESS_WS_DEREP.out.genome_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_WS_HQ.out.genome_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_DEREP.out.genome_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_HQ.out.genome_stats.map { _m, t -> t })
                     ch_versions = ch_versions.mix(MAPPING_ASSESS_WS_DEREP.out.versions, MAPPING_ASSESS_WS_HQ.out.versions)
                 }
             }
@@ -391,7 +395,7 @@ workflow ILLUMINA_METAGENOME {
         // --- Map QC'd reads to representatives ---
         if (!params.skip_read_mapping) {
             COVERM_GENOME(ch_clean, ch_reps)
-            ch_repmag_abund = COVERM_GENOME.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+            ch_repmag_abund = COVERM_GENOME.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
             ch_versions = ch_versions.mix(COVERM_GENOME.out.versions)
 
             if (!params.skip_mapping_assessment) {
@@ -399,8 +403,8 @@ workflow ILLUMINA_METAGENOME {
                     COVERM_GENOME.out.bams.join(COVERM_GENOME.out.contig_map).join(ch_raw_stats),
                     'Dereplicated_Bins'
                 )
-                ch_assess         = ch_assess.mix(MAPPING_ASSESS_BINS.out.sample_stats.map { m, t -> t })
-                ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_BINS.out.genome_stats.map { m, t -> t })
+                ch_assess         = ch_assess.mix(MAPPING_ASSESS_BINS.out.sample_stats.map { _m, t -> t })
+                ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_BINS.out.genome_stats.map { _m, t -> t })
                 ch_versions = ch_versions.mix(MAPPING_ASSESS_BINS.out.versions)
             }
 
@@ -409,12 +413,12 @@ workflow ILLUMINA_METAGENOME {
             // leaves redundant lower-quality near-duplicate bins that split reads away from them ---
             if (!params.skip_dereplication) {
                 COVERM_GENOME_HQ(ch_clean, ch_hq_reps)
-                ch_hq_repmag_abund = COVERM_GENOME_HQ.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+                ch_hq_repmag_abund = COVERM_GENOME_HQ.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
                 ch_versions = ch_versions.mix(COVERM_GENOME_HQ.out.versions)
 
                 // Map the same reads to the HQ-first-then-dereplicated set
                 COVERM_GENOME_HQ_DEREP(ch_clean, ch_hq_derep_reps)
-                ch_hq_derep_abund = COVERM_GENOME_HQ_DEREP.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+                ch_hq_derep_abund = COVERM_GENOME_HQ_DEREP.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
                 ch_versions = ch_versions.mix(COVERM_GENOME_HQ_DEREP.out.versions)
 
                 if (!params.skip_mapping_assessment) {
@@ -427,18 +431,18 @@ workflow ILLUMINA_METAGENOME {
                         'HQ_Derep_MAGs'
                     )
                     ch_assess = ch_assess
-                        .mix(MAPPING_ASSESS_HQ_DIRECT.out.sample_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_HQ_DEREP.out.sample_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DIRECT.out.sample_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DEREP.out.sample_stats.map { _m, t -> t })
                     ch_assess_genomes = ch_assess_genomes
-                        .mix(MAPPING_ASSESS_HQ_DIRECT.out.genome_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_HQ_DEREP.out.genome_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DIRECT.out.genome_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DEREP.out.genome_stats.map { _m, t -> t })
                     ch_versions = ch_versions.mix(MAPPING_ASSESS_HQ_DIRECT.out.versions, MAPPING_ASSESS_HQ_DEREP.out.versions)
                 }
 
                 // Map the same reads to the (HQ MAGs + reference genomes) dereplicated set
                 if (params.reference_genomes) {
                     COVERM_GENOME_HQ_REF(ch_clean, ch_hq_ref_derep_reps)
-                    ch_hq_ref_abund = COVERM_GENOME_HQ_REF.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+                    ch_hq_ref_abund = COVERM_GENOME_HQ_REF.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
                     ch_versions = ch_versions.mix(COVERM_GENOME_HQ_REF.out.versions)
 
                     if (!params.skip_mapping_assessment) {
@@ -446,8 +450,8 @@ workflow ILLUMINA_METAGENOME {
                             COVERM_GENOME_HQ_REF.out.bams.join(COVERM_GENOME_HQ_REF.out.contig_map).join(ch_raw_stats),
                             'HQ_Ref_MAGs'
                         )
-                        ch_assess         = ch_assess.mix(MAPPING_ASSESS_HQ_REF.out.sample_stats.map { m, t -> t })
-                        ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_HQ_REF.out.genome_stats.map { m, t -> t })
+                        ch_assess         = ch_assess.mix(MAPPING_ASSESS_HQ_REF.out.sample_stats.map { _m, t -> t })
+                        ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_HQ_REF.out.genome_stats.map { _m, t -> t })
                         ch_versions = ch_versions.mix(MAPPING_ASSESS_HQ_REF.out.versions)
                     }
                 }
@@ -468,7 +472,7 @@ workflow ILLUMINA_METAGENOME {
             params.run_genomespot,
             params.run_barrnap,
             params.run_dram_bins,
-            classify_refs ? REFERENCE_GENOMES.out.gtdbtk_genomes : Channel.value([]),
+            classify_refs ? REFERENCE_GENOMES.out.gtdbtk_genomes : channel.value([]),
             classify_refs
         )
         ch_versions = ch_versions.mix(GENOME_TAXONOMY_QC.out.versions)
@@ -481,12 +485,12 @@ workflow ILLUMINA_METAGENOME {
             // hq_representatives is the HQ-first-then-dereplicated set (HQ MAGs extracted from
             // the full bin set, then clustered among themselves) — already HQ-filtered upstream
             // (comp - 3*cont >= 50), so pass no CheckM2 report to avoid re-applying the threshold.
-            def mt_checkm2 = params.marker_tree_genome_source == 'hq_representatives' ? Channel.value([]) : ch_checkm2_tsv
+            def mt_checkm2 = params.marker_tree_genome_source == 'hq_representatives' ? channel.value([]) : ch_checkm2_tsv
             MARKER_GENE_TREE(
                 GENOME_TAXONOMY_QC.out.gtdbtk_outdir,
                 mt_genomes,
                 mt_checkm2,
-                params.marker_tree_include_references ? REFERENCE_GENOMES.out.gtdbtk_genomes : Channel.value([])
+                params.marker_tree_include_references ? REFERENCE_GENOMES.out.gtdbtk_genomes : channel.value([])
             )
             ch_versions = ch_versions.mix(MARKER_GENE_TREE.out.versions)
         }
@@ -505,8 +509,8 @@ workflow ILLUMINA_METAGENOME {
         // toggled: --reference_genomes_in_catalogue lets references feed dereplication/
         // strain comparison without also feeding the catalogue (e.g. when they were
         // themselves derived from the comparison assembly, to avoid double-counting).
-        ch_catalogue_extra_faa = Channel.empty()
-        ch_catalogue_extra_fna = Channel.empty()
+        ch_catalogue_extra_faa = channel.empty()
+        ch_catalogue_extra_fna = channel.empty()
         if (params.reference_genomes && params.reference_genomes_in_catalogue) {
             ch_catalogue_extra_faa = ch_catalogue_extra_faa.mix(REFERENCE_GENOMES.out.faa)
             ch_catalogue_extra_fna = ch_catalogue_extra_fna.mix(REFERENCE_GENOMES.out.fna)
@@ -548,7 +552,7 @@ workflow ILLUMINA_METAGENOME {
             !params.skip_qc,
             false,
             !params.skip_host_removal,
-            params.skip_host_removal ? Channel.value([]) : ch_cleanifier_index,
+            params.skip_host_removal ? channel.value([]) : ch_cleanifier_index,
             !params.skip_sylph,
             !params.skip_sylph && params.sylph_tax_metadata != null,
             ch_sylph_db,
@@ -596,8 +600,8 @@ workflow ILLUMINA_METAGENOME {
             strain_genomes,
             ch_checkm2_tsv,
             ch_checkm1_tsv,
-            params.reference_genomes ? REFERENCE_GENOMES.out.checkm2 : Channel.value([]),
-            params.reference_genomes ? REFERENCE_GENOMES.out.genomes : Channel.value([]),
+            params.reference_genomes ? REFERENCE_GENOMES.out.checkm2 : channel.value([]),
+            params.reference_genomes ? REFERENCE_GENOMES.out.genomes : channel.value([]),
             params.run_instrain,
             params.run_tracs,
             false
@@ -639,7 +643,7 @@ workflow ILLUMINA_METAGENOME {
     // --- Read-stat report (per-sample read tracking across all steps) ---
     READ_STAT_REPORT(
         'metagenome',
-        SEQKIT_STATS.out.stats.map { meta, stage, t -> t }.collect(),
+        SEQKIT_STATS.out.stats.map { _meta, _stage, t -> t }.collect(),
         ch_scaffold_counts,
         [],
         ch_repmag_abund,

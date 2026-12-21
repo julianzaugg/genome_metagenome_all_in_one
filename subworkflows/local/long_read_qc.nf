@@ -20,7 +20,7 @@ workflow LONG_READ_QC {
 
     main:
     ch_raw = direct_reads
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
 
     if (run_basecalling) {
         DORADO_BASECALL(pod5_for_basecall, dorado_model, dorado_barcode_kit, dorado_device)

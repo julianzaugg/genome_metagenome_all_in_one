@@ -21,7 +21,7 @@ workflow REFERENCE_GENOMES {
     run_checkm2_on_refs  // bool: true => run CheckM2, false => validate user report
 
     main:
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
 
     REFERENCE_PREP(reference_files)
     ch_genomes        = REFERENCE_PREP.out.genomes.collect()
@@ -34,7 +34,7 @@ workflow REFERENCE_GENOMES {
             ch_genomes.map { g -> [ [id: 'reference_genomes'], g ] },
             [ [:], checkm2_db ]
         )
-        ch_ref_checkm2 = CHECKM2_PREDICT_REF.out.checkm2_tsv.map { m, t -> t }
+        ch_ref_checkm2 = CHECKM2_PREDICT_REF.out.checkm2_tsv.map { _m, t -> t }
         // CHECKM2_PREDICT emits versions via topic: versions (collected globally)
     } else {
         REFERENCE_CHECKM2_VALIDATE(ch_genomes, user_checkm2)

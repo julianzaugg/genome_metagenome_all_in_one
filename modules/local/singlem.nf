@@ -21,7 +21,7 @@ process SINGLEM_PIPE {
     script:
     def args = task.ext.args ?: ''
     def fwd = forward_reads instanceof Collection ? forward_reads : [forward_reads]
-    def rev = reverse_reads instanceof Collection ? reverse_reads.findAll { it } : (reverse_reads ? [reverse_reads] : [])
+    def rev = reverse_reads instanceof Collection ? reverse_reads.findAll { r -> r } : (reverse_reads ? [reverse_reads] : [])
     def input = rev ? "--forward ${fwd.join(' ')} --reverse ${rev.join(' ')}" : "--forward ${fwd.join(' ')}"
     """
     singlem pipe ${args} \\

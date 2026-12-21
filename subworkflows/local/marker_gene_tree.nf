@@ -20,7 +20,7 @@ workflow MARKER_GENE_TREE {
     reference_genomes // collected USERREF_-prefixed reference fastas to also place (may be [])
 
     main:
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
 
     // Build the python CLI flags from params (centralised here so the call site
     // stays clean and the module just runs the script). --reference-prefix is a
@@ -35,7 +35,7 @@ workflow MARKER_GENE_TREE {
         params.marker_tree_use_related ? "--use-related" : "",
         params.marker_tree_exclude_pattern ? "--exclude-pattern '${params.marker_tree_exclude_pattern}'" : "",
         "--reference-prefix USERREF_"
-    ].findAll { it }.join(' ')
+    ].findAll { a -> a }.join(' ')
 
     def accessions = params.marker_tree_reference_accessions
         ? file(params.marker_tree_reference_accessions, checkIfExists: true)
@@ -53,7 +53,7 @@ workflow MARKER_GENE_TREE {
         .map { f -> [ f.baseName.tokenize('.')[0], f ] }
         .filter { _domain, f -> f.countFasta() >= 3 }
 
-    ch_tree = Channel.empty()
+    ch_tree = channel.empty()
     if (params.marker_tree_builder == 'iqtree') {
         MARKER_TREE_IQTREE(ch_msa)
         ch_tree = MARKER_TREE_IQTREE.out.tree

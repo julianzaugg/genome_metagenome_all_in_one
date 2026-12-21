@@ -29,9 +29,9 @@ workflow GENOME_TAXONOMY_QC {
     restore_names      // bool: strip the USERREF_ prefix from the published GTDB-Tk output
 
     main:
-    ch_gtdbtk        = Channel.empty()
-    ch_gtdbtk_outdir = Channel.empty()
-    ch_versions      = Channel.empty()
+    ch_gtdbtk        = channel.empty()
+    ch_gtdbtk_outdir = channel.empty()
+    ch_versions      = channel.empty()
     if (run_taxonomy) {
         // GTDB-Tk classifies the bins together with the (prefixed) reference genomes
         // in a single run so both are placed in one per-domain tree.
@@ -53,14 +53,14 @@ workflow GENOME_TAXONOMY_QC {
     }
 
     // Run pyrodigal once if either GenomeSPOT or DRAM-bins needs per-bin proteins
-    ch_proteins = Channel.empty()
+    ch_proteins = channel.empty()
     if (run_genomespot || run_dram_bins) {
         PYRODIGAL_BINS(per_genome)
         ch_proteins = PYRODIGAL_BINS.out.faa
         ch_versions = ch_versions.mix(PYRODIGAL_BINS.out.versions)
     }
 
-    ch_genomespot = Channel.empty()
+    ch_genomespot = channel.empty()
     if (run_genomespot) {
         ch_gs_in = per_genome.join(ch_proteins)   // [meta, fasta, faa]
         GENOMESPOT(ch_gs_in, genomespot_models)
@@ -70,8 +70,8 @@ workflow GENOME_TAXONOMY_QC {
         ch_versions = ch_versions.mix(GENOMESPOT_COMBINE.out.versions)
     }
 
-    ch_dram_annotations = Channel.empty()
-    ch_dram_distilled   = Channel.empty()
+    ch_dram_annotations = channel.empty()
+    ch_dram_distilled   = channel.empty()
     if (run_dram_bins) {
         DRAM_ANNOTATE_BINS(ch_proteins, dram_db)
         // Concatenate all per-bin annotations (each tagged with its bin via the
@@ -88,7 +88,7 @@ workflow GENOME_TAXONOMY_QC {
         ch_versions = ch_versions.mix(DRAM_DISTILL.out.versions)
     }
 
-    ch_rrna = Channel.empty()
+    ch_rrna = channel.empty()
     if (run_barrnap) {
         BARRNAP(per_genome)
         ch_rrna = BARRNAP.out.rrna

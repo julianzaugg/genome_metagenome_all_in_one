@@ -41,12 +41,12 @@ workflow ISOLATE_COMPARATIVE {
         .flatten()
         .map { group_dir -> [ [ id: group_dir.baseName ], group_dir ] }
 
-    ch_fastani   = Channel.empty()
-    ch_parsnp    = Channel.empty()
-    ch_gubbins   = Channel.empty()
-    ch_panaroo   = Channel.empty()
-    ch_chewbacca = Channel.empty()
-    ch_tree      = Channel.empty()
+    ch_fastani   = channel.empty()
+    ch_parsnp    = channel.empty()
+    ch_gubbins   = channel.empty()
+    ch_panaroo   = channel.empty()
+    ch_chewbacca = channel.empty()
+    ch_tree      = channel.empty()
     ch_versions  = PREP_COMPARISON_GROUPS.out.versions
 
     if (run_fastani) {

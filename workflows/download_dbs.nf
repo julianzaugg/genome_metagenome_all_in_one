@@ -8,19 +8,22 @@
 include { DL_GTDBTK; DL_CHECKM2; DL_GENOMAD; DL_CHECKV;
           DL_BAKTA;  DL_DRAM;    DL_SINGLEM } from '../modules/local/download_dbs'
 
+def want(requested, name) {
+    return requested.contains('all') || requested.contains(name)
+}
+
 workflow DOWNLOAD_DBS {
 
     def requested = (params.download_db ?: 'all').toString().toLowerCase()
-                        .split(',').collect { it.trim() } as Set
-    def want = { String name -> requested.contains('all') || requested.contains(name) }
+                        .split(',').collect { name -> name.trim() } as Set
 
     log.info "[gmaio] download_dbs: ${requested.join(', ')} -> ${params.outdir}/${params.db_outdir}"
 
-    if (want('gtdbtk'))  DL_GTDBTK()
-    if (want('checkm2')) DL_CHECKM2()
-    if (want('genomad')) DL_GENOMAD()
-    if (want('checkv'))  DL_CHECKV()
-    if (want('bakta'))   DL_BAKTA()
-    if (want('dram'))    DL_DRAM()
-    if (want('singlem')) DL_SINGLEM()
+    if (want(requested, 'gtdbtk'))  DL_GTDBTK()
+    if (want(requested, 'checkm2')) DL_CHECKM2()
+    if (want(requested, 'genomad')) DL_GENOMAD()
+    if (want(requested, 'checkv'))  DL_CHECKV()
+    if (want(requested, 'bakta'))   DL_BAKTA()
+    if (want(requested, 'dram'))    DL_DRAM()
+    if (want(requested, 'singlem')) DL_SINGLEM()
 }

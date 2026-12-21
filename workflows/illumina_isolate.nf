@@ -19,7 +19,9 @@ include { READ_STAT_REPORT }       from '../modules/local/read_stat_report'
 include { FASTQ_GZIP_TEST }        from '../modules/local/validate'
 include { DUMP_SOFTWARE_VERSIONS } from '../modules/local/dump_software_versions'
 
-def optpath = { p -> p ? file(p, checkIfExists: true) : [] }
+def optpath(p) {
+    return p ? file(p, checkIfExists: true) : []
+}
 
 workflow ILLUMINA_ISOLATE {
 
@@ -35,7 +37,7 @@ workflow ILLUMINA_ISOLATE {
     FASTQ_GZIP_TEST(INPUT_CHECK.out.reads_short)
     ch_reads = FASTQ_GZIP_TEST.out.reads
     ch_read_stats = ch_reads.map { meta, reads -> [ meta, 'raw', reads ] }
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
         .mix(INPUT_CHECK.out.versions)
         .mix(FASTQ_GZIP_TEST.out.versions)
 
@@ -51,21 +53,21 @@ workflow ILLUMINA_ISOLATE {
     ch_versions = ch_versions.mix(SEQKIT_STATS.out.versions)
 
     ch_raw_stats = SEQKIT_STATS.out.stats
-        .filter { meta, stage, t -> stage == 'raw' }
-        .map { meta, stage, t -> [ meta, t ] }
+        .filter { _meta, stage, _t -> stage == 'raw' }
+        .map { meta, _stage, t -> [ meta, t ] }
 
-    ch_scaffold_counts = Channel.value([])
-    ch_assess          = Channel.empty()
-    ch_assess_genomes  = Channel.empty()
+    ch_scaffold_counts = channel.value([])
+    ch_assess          = channel.empty()
+    ch_assess_genomes  = channel.empty()
 
-    ch_assembly = Channel.empty()
+    ch_assembly = channel.empty()
     if (!params.skip_assembly) {
         SHOVILL(ch_qc)
         ch_assembly = SHOVILL.out.assembly
         ch_versions = ch_versions.mix(SHOVILL.out.versions)
     }
 
-    ch_checkm2_tsv = Channel.empty()
+    ch_checkm2_tsv = channel.empty()
     if (!params.skip_checkm) {
         CHECKM2_PREDICT(
             ch_assembly.map { meta, fasta -> [ meta, fasta ] },
@@ -76,14 +78,14 @@ workflow ILLUMINA_ISOLATE {
     }
     if (params.run_checkm1) {
         CHECKM1_LINEAGEWF(
-            ch_assembly.map { meta, fasta -> fasta }.collect(),
+            ch_assembly.map { _meta, fasta -> fasta }.collect(),
             file(params.checkm1_db, checkIfExists: true)
         )
         ch_versions = ch_versions.mix(CHECKM1_LINEAGEWF.out.versions)
     }
 
     GENOME_TAXONOMY_QC(
-        ch_assembly.map { meta, fasta -> fasta }.collect(),
+        ch_assembly.map { _meta, fasta -> fasta }.collect(),
         ch_assembly,
         params.skip_taxonomy ? [] : file(params.gtdbtk_db, checkIfExists: true),
         optpath(params.genomespot_models),
@@ -92,7 +94,7 @@ workflow ILLUMINA_ISOLATE {
         params.run_genomespot,
         params.run_barrnap,
         params.run_dram_bins,
-        Channel.value([]),   // no external reference genomes in isolate mode
+        channel.value([]),   // no external reference genomes in isolate mode
         false                // no USERREF_ prefix to restore
     )
     ch_versions = ch_versions.mix(GENOME_TAXONOMY_QC.out.versions)
@@ -123,7 +125,7 @@ workflow ILLUMINA_ISOLATE {
                 .join(ch_qc)
                 .map { meta, scaffolds, reads -> [ meta, reads, scaffolds ] }
         )
-        ch_scaffold_counts = COVERM_CONTIG.out.counts.map { meta, t -> t }.collect().ifEmpty([])
+        ch_scaffold_counts = COVERM_CONTIG.out.counts.map { _meta, t -> t }.collect().ifEmpty([])
         ch_versions = ch_versions.mix(COVERM_CONTIG.out.versions)
 
         if (!params.skip_mapping_assessment) {
@@ -131,8 +133,8 @@ workflow ILLUMINA_ISOLATE {
                 COVERM_CONTIG.out.bams.join(COVERM_CONTIG.out.contig_map).join(ch_raw_stats),
                 'Scaffolds'
             )
-            ch_assess         = ch_assess.mix(MAPPING_ASSESS_SCAFFOLDS.out.sample_stats.map { m, t -> t })
-            ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_SCAFFOLDS.out.genome_stats.map { m, t -> t })
+            ch_assess         = ch_assess.mix(MAPPING_ASSESS_SCAFFOLDS.out.sample_stats.map { _m, t -> t })
+            ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_SCAFFOLDS.out.genome_stats.map { _m, t -> t })
             ch_versions = ch_versions.mix(MAPPING_ASSESS_SCAFFOLDS.out.versions)
         }
     }
@@ -140,7 +142,7 @@ workflow ILLUMINA_ISOLATE {
     // --- Read-stat report (per-sample read tracking across all steps) ---
     READ_STAT_REPORT(
         'isolate',
-        SEQKIT_STATS.out.stats.map { meta, stage, t -> t }.collect(),
+        SEQKIT_STATS.out.stats.map { _meta, _stage, t -> t }.collect(),
         ch_scaffold_counts,
         [],
         [],

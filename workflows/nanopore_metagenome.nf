@@ -37,7 +37,18 @@ include { SEQKIT_STATS }                from '../modules/local/read_stats'
 include { CLEANIFIER_INDEX }            from '../modules/local/host_removal'
 include { DUMP_SOFTWARE_VERSIONS }      from '../modules/local/dump_software_versions'
 
-def optpath = { p -> p ? file(p, checkIfExists: true) : [] }
+def optpath(p) {
+    return p ? file(p, checkIfExists: true) : []
+}
+
+// Each sample maps ITS reads to its own within-sample dereplication unit's reps.
+def joinReps(ch_clean, repsCh) {
+    return params.within_sample_dereplication == 'group'
+        ? ch_clean.map { meta, reads -> [ meta.group, meta, reads ] }
+              .combine(repsCh.map { m, r -> [ m.id, r ] }, by: 0)
+              .map { _grp, meta, reads, r -> [ meta, reads, r ] }
+        : ch_clean.join(repsCh)   // [meta, reads, reps]
+}
 
 workflow NANOPORE_METAGENOME {
 
@@ -111,9 +122,9 @@ workflow NANOPORE_METAGENOME {
     INPUT_CHECK(params.input, params.mode)
 
     ch_direct_long = INPUT_CHECK.out.reads_long
-        .filter { meta, reads -> !params.force_dorado_basecalling || !meta.has_pod5 }
+        .filter { meta, _reads -> !params.force_dorado_basecalling || !meta.has_pod5 }
     ch_pod5_basecall = INPUT_CHECK.out.pod5
-        .filter { meta, pod5 -> params.force_dorado_basecalling || !meta.has_long_reads }
+        .filter { meta, _pod5 -> params.force_dorado_basecalling || !meta.has_long_reads }
 
     LONG_READ_QC(
         ch_direct_long,
@@ -126,12 +137,12 @@ workflow NANOPORE_METAGENOME {
         !params.skip_qc
     )
     ch_reads = LONG_READ_QC.out.reads
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
         .mix(INPUT_CHECK.out.versions)
         .mix(LONG_READ_QC.out.versions)
 
     // Short reads of hybrid rows: QC'd only to polish that sample's assembly.
-    ch_short = Channel.empty()
+    ch_short = channel.empty()
     if (!params.skip_assembly && !params.skip_polypolish) {
         if (!params.skip_qc) {
             FASTP(INPUT_CHECK.out.reads_short.map { meta, reads -> [ meta, reads, [] ] }, false, false, false)
@@ -146,11 +157,11 @@ workflow NANOPORE_METAGENOME {
 
     // Check a database only when its step runs: the /srv/db defaults do not exist elsewhere (e.g. Bunya).
     ch_sylph_db = params.skip_sylph
-        ? Channel.value([])
-        : Channel.fromPath(params.sylph_db, checkIfExists: true).collect()
+        ? channel.value([])
+        : channel.fromPath(params.sylph_db, checkIfExists: true).collect()
     ch_sylph_tax_meta = !params.skip_sylph && params.sylph_tax_metadata
-        ? Channel.fromPath(params.sylph_tax_metadata, checkIfExists: true).collect()
-        : Channel.value([])
+        ? channel.fromPath(params.sylph_tax_metadata, checkIfExists: true).collect()
+        : channel.value([])
     singlem_pkg = params.skip_singlem ? [] : file(params.singlem_metapackage, checkIfExists: true)
     READ_PROFILING(
         ch_reads,
@@ -167,7 +178,7 @@ workflow NANOPORE_METAGENOME {
         if (params.cleanifier_db) {
             def cleanifier_filter = file(params.cleanifier_db, checkIfExists: true)
             def cleanifier_info   = file(cleanifier_filter.toString().replaceAll(/\.filter$/, '.info'), checkIfExists: true)
-            ch_cleanifier_index = Channel.value([cleanifier_filter, cleanifier_info])
+            ch_cleanifier_index = channel.value([cleanifier_filter, cleanifier_info])
         } else {
             if (!params.host_ref) {
                 error "Host removal is enabled but neither --cleanifier_db nor --host_ref is set. Provide a Cleanifier .filter index, provide a FASTA with --host_ref to build one, or rerun with --skip_host_removal true."
@@ -186,34 +197,34 @@ workflow NANOPORE_METAGENOME {
         ch_versions = ch_versions.mix(SEQKIT_STATS.out.versions)
     } else {
         ch_clean = ch_reads
-        ch_host_removal_stats = Channel.empty()
+        ch_host_removal_stats = channel.empty()
     }
 
     // Raw per-sample read/base totals -- the denominator for MAPPING_ASSESS's
     // bases-mapped percentages (the pipeline always supplies totals, since
     // CoverM's --discard-unmapped cache never carries them itself).
     ch_raw_stats = LONG_READ_QC.out.stats
-        .filter { meta, stage, t -> stage == 'raw_long' }
-        .map { meta, stage, t -> [ meta, t ] }
+        .filter { _meta, stage, _t -> stage == 'raw_long' }
+        .map { meta, _stage, t -> [ meta, t ] }
 
     // Read-stat report inputs (filled in as the relevant steps run)
-    ch_scaffold_counts = Channel.value([])
-    ch_repmag_abund    = Channel.value([])
-    ch_hq_reps         = Channel.value([])
-    ch_hq_repmag_abund = Channel.value([])
-    ch_hq_derep_abund  = Channel.value([])
-    ch_hq_ref_abund    = Channel.value([])
-    ch_ws_derep_abund  = Channel.value([])
-    ch_ws_hq_abund     = Channel.value([])
-    ch_assess          = Channel.empty()
-    ch_assess_genomes  = Channel.empty()
+    ch_scaffold_counts = channel.value([])
+    ch_repmag_abund    = channel.value([])
+    ch_hq_reps         = channel.value([])
+    ch_hq_repmag_abund = channel.value([])
+    ch_hq_derep_abund  = channel.value([])
+    ch_hq_ref_abund    = channel.value([])
+    ch_ws_derep_abund  = channel.value([])
+    ch_ws_hq_abund     = channel.value([])
+    ch_assess          = channel.empty()
+    ch_assess_genomes  = channel.empty()
 
     // --- External reference genomes (normalise + CheckM2 + protein prediction) ---
     if (params.reference_genomes) {
         // A single-alternative brace glob (*.{fasta}) matches nothing, so only brace multiple extensions.
         def ref_exts = params.reference_genome_extension.tokenize(',')*.trim()
         def ref_glob = ref_exts.size() == 1 ? "*.${ref_exts[0]}" : "*.{${ref_exts.join(',')}}"
-        ch_reference_files = Channel
+        ch_reference_files = channel
             .fromPath("${params.reference_genomes}/${ref_glob}", checkIfExists: true)
             .collect()
         REFERENCE_GENOMES(
@@ -225,7 +236,7 @@ workflow NANOPORE_METAGENOME {
         ch_versions = ch_versions.mix(REFERENCE_GENOMES.out.versions)
     }
 
-    ch_assembly = Channel.empty()
+    ch_assembly = channel.empty()
     if (!params.skip_assembly) {
         MYLOASM(ch_clean)
         ch_assembly = MYLOASM.out.assembly
@@ -246,9 +257,9 @@ workflow NANOPORE_METAGENOME {
             ch_polypolish_in = ch_assembly
                 .map { meta, assembly -> [ meta.id, meta, assembly ] }
                 .join(ch_short.map { meta, reads -> [ meta.id, reads ] })
-                .map { id, meta, assembly, reads -> [ meta, assembly, reads ] }
+                .map { _id, meta, assembly, reads -> [ meta, assembly, reads ] }
             POLYPOLISH(ch_polypolish_in)
-            ch_assembly = ch_assembly.filter { meta, assembly -> !meta.has_short_reads }
+            ch_assembly = ch_assembly.filter { meta, _assembly -> !meta.has_short_reads }
                 .mix(POLYPOLISH.out.assembly)
             ch_versions = ch_versions.mix(POLYPOLISH.out.versions)
         }
@@ -260,7 +271,7 @@ workflow NANOPORE_METAGENOME {
                 .join(ch_clean)
                 .map { meta, scaffolds, reads -> [ meta, reads, scaffolds ] }
         )
-        ch_scaffold_counts = COVERM_CONTIG_ONT.out.counts.map { meta, t -> t }.collect().ifEmpty([])
+        ch_scaffold_counts = COVERM_CONTIG_ONT.out.counts.map { _meta, t -> t }.collect().ifEmpty([])
         ch_versions = ch_versions.mix(COVERM_CONTIG_ONT.out.versions)
 
         if (!params.skip_mapping_assessment) {
@@ -268,8 +279,8 @@ workflow NANOPORE_METAGENOME {
                 COVERM_CONTIG_ONT.out.bams.join(COVERM_CONTIG_ONT.out.contig_map).join(ch_raw_stats),
                 'Scaffolds'
             )
-            ch_assess         = ch_assess.mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.sample_stats.map { m, t -> t })
-            ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.genome_stats.map { m, t -> t })
+            ch_assess         = ch_assess.mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.sample_stats.map { _m, t -> t })
+            ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.genome_stats.map { _m, t -> t })
             ch_versions = ch_versions.mix(MAPPING_ASSESS_SCAFFOLDS_ONT.out.versions)
         }
     }
@@ -281,20 +292,20 @@ workflow NANOPORE_METAGENOME {
             file(params.checkm2_db, checkIfExists: true),
             file(params.eggnog_db,  checkIfExists: true)
         )
-        AVIARY_COLLECT_BINS(AVIARY_RECOVER.out.bins.map { meta, bins -> bins }.flatten().collect())
+        AVIARY_COLLECT_BINS(AVIARY_RECOVER.out.bins.map { _meta, bins -> bins }.flatten().collect())
         ch_all_bins = AVIARY_COLLECT_BINS.out.bins
         ch_versions = ch_versions
             .mix(AVIARY_RECOVER.out.versions)
             .mix(AVIARY_COLLECT_BINS.out.versions)
 
-        ch_checkm2_tsv = Channel.value([])
-        ch_checkm1_tsv = Channel.value([])
+        ch_checkm2_tsv = channel.value([])
+        ch_checkm1_tsv = channel.value([])
         if (!params.skip_checkm) {
             CHECKM2_PREDICT(
                 ch_all_bins.map { bins -> [ [id: 'all_bins'], bins ] },
                 [ [:], file(params.checkm2_db) ]
             )
-            ch_checkm2_tsv = CHECKM2_PREDICT.out.checkm2_tsv.map { m, t -> t }
+            ch_checkm2_tsv = CHECKM2_PREDICT.out.checkm2_tsv.map { _m, t -> t }
             // CHECKM2_PREDICT emits versions via topic: versions (collected globally below)
         }
         if (params.run_checkm1) {
@@ -322,20 +333,11 @@ workflow NANOPORE_METAGENOME {
             COVERM_CLUSTER_HQ_WS(ch_ws_bins, ck2, ck1)
             ch_versions = ch_versions.mix(COVERM_CLUSTER_WS.out.versions, COVERM_CLUSTER_HQ_WS.out.versions)
 
-            // each sample maps ITS reads to its own unit's reps
-            def joinReps = { repsCh ->
-                params.within_sample_dereplication == 'group'
-                    ? ch_clean.map { meta, reads -> [ meta.group, meta, reads ] }
-                          .combine(repsCh.map { m, r -> [ m.id, r ] }, by: 0)
-                          .map { grp, meta, reads, r -> [ meta, reads, r ] }
-                    : ch_clean.join(repsCh)   // [meta, reads, reps]
-            }
-
             if (!params.skip_read_mapping) {
-                COVERM_GENOME_WS_DEREP_ONT(joinReps(COVERM_CLUSTER_WS.out.representatives))
-                COVERM_GENOME_WS_HQ_ONT(joinReps(COVERM_CLUSTER_HQ_WS.out.representatives))
-                ch_ws_derep_abund = COVERM_GENOME_WS_DEREP_ONT.out.abundance.map { m, t -> t }.collect().ifEmpty([])
-                ch_ws_hq_abund    = COVERM_GENOME_WS_HQ_ONT.out.abundance.map { m, t -> t }.collect().ifEmpty([])
+                COVERM_GENOME_WS_DEREP_ONT(joinReps(ch_clean, COVERM_CLUSTER_WS.out.representatives))
+                COVERM_GENOME_WS_HQ_ONT(joinReps(ch_clean, COVERM_CLUSTER_HQ_WS.out.representatives))
+                ch_ws_derep_abund = COVERM_GENOME_WS_DEREP_ONT.out.abundance.map { _m, t -> t }.collect().ifEmpty([])
+                ch_ws_hq_abund    = COVERM_GENOME_WS_HQ_ONT.out.abundance.map { _m, t -> t }.collect().ifEmpty([])
                 ch_versions = ch_versions.mix(COVERM_GENOME_WS_DEREP_ONT.out.versions, COVERM_GENOME_WS_HQ_ONT.out.versions)
 
                 if (!params.skip_mapping_assessment) {
@@ -348,11 +350,11 @@ workflow NANOPORE_METAGENOME {
                         'PerSample_HQ_MAGs'
                     )
                     ch_assess = ch_assess
-                        .mix(MAPPING_ASSESS_WS_DEREP_ONT.out.sample_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_WS_HQ_ONT.out.sample_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_DEREP_ONT.out.sample_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_HQ_ONT.out.sample_stats.map { _m, t -> t })
                     ch_assess_genomes = ch_assess_genomes
-                        .mix(MAPPING_ASSESS_WS_DEREP_ONT.out.genome_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_WS_HQ_ONT.out.genome_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_DEREP_ONT.out.genome_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_WS_HQ_ONT.out.genome_stats.map { _m, t -> t })
                     ch_versions = ch_versions.mix(MAPPING_ASSESS_WS_DEREP_ONT.out.versions, MAPPING_ASSESS_WS_HQ_ONT.out.versions)
                 }
             }
@@ -386,7 +388,7 @@ workflow NANOPORE_METAGENOME {
 
         if (!params.skip_read_mapping) {
             COVERM_GENOME_ONT(ch_clean, ch_reps)
-            ch_repmag_abund = COVERM_GENOME_ONT.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+            ch_repmag_abund = COVERM_GENOME_ONT.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
             ch_versions = ch_versions.mix(COVERM_GENOME_ONT.out.versions)
 
             if (!params.skip_mapping_assessment) {
@@ -394,8 +396,8 @@ workflow NANOPORE_METAGENOME {
                     COVERM_GENOME_ONT.out.bams.join(COVERM_GENOME_ONT.out.contig_map).join(ch_raw_stats),
                     'Dereplicated_Bins'
                 )
-                ch_assess         = ch_assess.mix(MAPPING_ASSESS_BINS_ONT.out.sample_stats.map { m, t -> t })
-                ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_BINS_ONT.out.genome_stats.map { m, t -> t })
+                ch_assess         = ch_assess.mix(MAPPING_ASSESS_BINS_ONT.out.sample_stats.map { _m, t -> t })
+                ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_BINS_ONT.out.genome_stats.map { _m, t -> t })
                 ch_versions = ch_versions.mix(MAPPING_ASSESS_BINS_ONT.out.versions)
             }
 
@@ -403,12 +405,12 @@ workflow NANOPORE_METAGENOME {
             // for why this is kept separate from the full-set subset extraction) ---
             if (!params.skip_dereplication) {
                 COVERM_GENOME_HQ_ONT(ch_clean, ch_hq_reps)
-                ch_hq_repmag_abund = COVERM_GENOME_HQ_ONT.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+                ch_hq_repmag_abund = COVERM_GENOME_HQ_ONT.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
                 ch_versions = ch_versions.mix(COVERM_GENOME_HQ_ONT.out.versions)
 
                 // Map the same reads to the HQ-first-then-dereplicated set
                 COVERM_GENOME_HQ_DEREP_ONT(ch_clean, ch_hq_derep_reps)
-                ch_hq_derep_abund = COVERM_GENOME_HQ_DEREP_ONT.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+                ch_hq_derep_abund = COVERM_GENOME_HQ_DEREP_ONT.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
                 ch_versions = ch_versions.mix(COVERM_GENOME_HQ_DEREP_ONT.out.versions)
 
                 if (!params.skip_mapping_assessment) {
@@ -421,18 +423,18 @@ workflow NANOPORE_METAGENOME {
                         'HQ_Derep_MAGs'
                     )
                     ch_assess = ch_assess
-                        .mix(MAPPING_ASSESS_HQ_DIRECT_ONT.out.sample_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_HQ_DEREP_ONT.out.sample_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DIRECT_ONT.out.sample_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DEREP_ONT.out.sample_stats.map { _m, t -> t })
                     ch_assess_genomes = ch_assess_genomes
-                        .mix(MAPPING_ASSESS_HQ_DIRECT_ONT.out.genome_stats.map { m, t -> t })
-                        .mix(MAPPING_ASSESS_HQ_DEREP_ONT.out.genome_stats.map { m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DIRECT_ONT.out.genome_stats.map { _m, t -> t })
+                        .mix(MAPPING_ASSESS_HQ_DEREP_ONT.out.genome_stats.map { _m, t -> t })
                     ch_versions = ch_versions.mix(MAPPING_ASSESS_HQ_DIRECT_ONT.out.versions, MAPPING_ASSESS_HQ_DEREP_ONT.out.versions)
                 }
 
                 // Map the same reads to the (HQ MAGs + reference genomes) dereplicated set
                 if (params.reference_genomes) {
                     COVERM_GENOME_HQ_REF_ONT(ch_clean, ch_hq_ref_derep_reps)
-                    ch_hq_ref_abund = COVERM_GENOME_HQ_REF_ONT.out.abundance.map { meta, t -> t }.collect().ifEmpty([])
+                    ch_hq_ref_abund = COVERM_GENOME_HQ_REF_ONT.out.abundance.map { _meta, t -> t }.collect().ifEmpty([])
                     ch_versions = ch_versions.mix(COVERM_GENOME_HQ_REF_ONT.out.versions)
 
                     if (!params.skip_mapping_assessment) {
@@ -440,8 +442,8 @@ workflow NANOPORE_METAGENOME {
                             COVERM_GENOME_HQ_REF_ONT.out.bams.join(COVERM_GENOME_HQ_REF_ONT.out.contig_map).join(ch_raw_stats),
                             'HQ_Ref_MAGs'
                         )
-                        ch_assess         = ch_assess.mix(MAPPING_ASSESS_HQ_REF_ONT.out.sample_stats.map { m, t -> t })
-                        ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_HQ_REF_ONT.out.genome_stats.map { m, t -> t })
+                        ch_assess         = ch_assess.mix(MAPPING_ASSESS_HQ_REF_ONT.out.sample_stats.map { _m, t -> t })
+                        ch_assess_genomes = ch_assess_genomes.mix(MAPPING_ASSESS_HQ_REF_ONT.out.genome_stats.map { _m, t -> t })
                         ch_versions = ch_versions.mix(MAPPING_ASSESS_HQ_REF_ONT.out.versions)
                     }
                 }
@@ -462,7 +464,7 @@ workflow NANOPORE_METAGENOME {
             params.run_genomespot,
             params.run_barrnap,
             params.run_dram_bins,
-            classify_refs ? REFERENCE_GENOMES.out.gtdbtk_genomes : Channel.value([]),
+            classify_refs ? REFERENCE_GENOMES.out.gtdbtk_genomes : channel.value([]),
             classify_refs
         )
         ch_versions = ch_versions.mix(GENOME_TAXONOMY_QC.out.versions)
@@ -475,12 +477,12 @@ workflow NANOPORE_METAGENOME {
             // hq_representatives is the HQ-first-then-dereplicated set (HQ MAGs extracted from
             // the full bin set, then clustered among themselves) — already HQ-filtered upstream
             // (comp - 3*cont >= 50), so pass no CheckM2 report to avoid re-applying the threshold.
-            def mt_checkm2 = params.marker_tree_genome_source == 'hq_representatives' ? Channel.value([]) : ch_checkm2_tsv
+            def mt_checkm2 = params.marker_tree_genome_source == 'hq_representatives' ? channel.value([]) : ch_checkm2_tsv
             MARKER_GENE_TREE(
                 GENOME_TAXONOMY_QC.out.gtdbtk_outdir,
                 mt_genomes,
                 mt_checkm2,
-                params.marker_tree_include_references ? REFERENCE_GENOMES.out.gtdbtk_genomes : Channel.value([])
+                params.marker_tree_include_references ? REFERENCE_GENOMES.out.gtdbtk_genomes : channel.value([])
             )
             ch_versions = ch_versions.mix(MARKER_GENE_TREE.out.versions)
         }
@@ -493,8 +495,8 @@ workflow NANOPORE_METAGENOME {
     if (!params.skip_gene_catalogue) {
         PYRODIGAL_SCAFFOLDS(ch_assembly)
 
-        ch_catalogue_extra_faa = Channel.empty()
-        ch_catalogue_extra_fna = Channel.empty()
+        ch_catalogue_extra_faa = channel.empty()
+        ch_catalogue_extra_fna = channel.empty()
         if (params.reference_genomes && params.reference_genomes_in_catalogue) {
             ch_catalogue_extra_faa = ch_catalogue_extra_faa.mix(REFERENCE_GENOMES.out.faa)
             ch_catalogue_extra_fna = ch_catalogue_extra_fna.mix(REFERENCE_GENOMES.out.fna)
@@ -531,7 +533,7 @@ workflow NANOPORE_METAGENOME {
             !params.skip_qc,
             !params.skip_porechop,
             !params.skip_host_removal,
-            params.skip_host_removal ? Channel.value([]) : ch_cleanifier_index,
+            params.skip_host_removal ? channel.value([]) : ch_cleanifier_index,
             !params.skip_sylph,
             !params.skip_sylph && params.sylph_tax_metadata != null,
             ch_sylph_db,
@@ -578,8 +580,8 @@ workflow NANOPORE_METAGENOME {
             strain_genomes,
             ch_checkm2_tsv,
             ch_checkm1_tsv,
-            params.reference_genomes ? REFERENCE_GENOMES.out.checkm2 : Channel.value([]),
-            params.reference_genomes ? REFERENCE_GENOMES.out.genomes : Channel.value([]),
+            params.reference_genomes ? REFERENCE_GENOMES.out.checkm2 : channel.value([]),
+            params.reference_genomes ? REFERENCE_GENOMES.out.genomes : channel.value([]),
             false,
             params.run_tracs,
             true
@@ -604,7 +606,7 @@ workflow NANOPORE_METAGENOME {
     // --- Read-stat report (per-sample read tracking across all steps) ---
     READ_STAT_REPORT(
         'metagenome',
-        LONG_READ_QC.out.stats.mix(ch_host_removal_stats).map { meta, stage, t -> t }.collect(),
+        LONG_READ_QC.out.stats.mix(ch_host_removal_stats).map { _meta, _stage, t -> t }.collect(),
         ch_scaffold_counts,
         [],
         ch_repmag_abund,

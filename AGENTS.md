@@ -19,12 +19,10 @@ Concise guide for working in this repo. Keep this file minimal.
   `--comparison_assemblies`). `nextflow_schema.json` — params.
 
 ## Run
-Use Nextflow **25.04.x** (matches Bunya and the Linux server). Pin locally with
-`export NXF_VER=25.04.6`. The config is already migrated to the modern idioms
-(`process.resourceLimits`, no `new Date()`), so it parses under Nextflow **26+**'s
-strict config parser. The **scripts** are not yet migrated, though — 26+'s strict
-script parser rejects e.g. the `switch` in `main.nf` — so on 26+ run with
-`NXF_SYNTAX_PARSER=v1` until the `.nf` files are migrated too.
+Use Nextflow **25.04.x** (matches Bunya and the Linux server); the minimum is 24.04.
+Pin locally with `export NXF_VER=25.04.6`.
+Config and scripts follow Nextflow's strict syntax: keep `NXF_VER=26.04.4 nextflow lint .` free of errors (top-level helpers are functions, not closures; no `switch`; `channel.`, not `Channel.`).
+On 26+ the strict parser passes command-line values as strings (`--skip_x false` is the truthy string `'false'`; validation rejects it), so there use `NXF_SYNTAX_PARSER=v1` or a `-params-file` until the pipeline moves to Nextflow >= 25.10 with nf-schema >= 2.7.2, which casts them.
 ```bash
 # wiring check, no real tools (needs DB params set, e.g. on a server)
 nextflow run . -profile test,local --mode illumina_metagenome \

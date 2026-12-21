@@ -15,8 +15,8 @@ process FASTQ_GZIP_TEST {
 
     script:
     def files = reads instanceof Collection ? reads : [reads]
-    def quoted_files = files.collect { "\"${it}\"" }.join(' ')
-    def file_names = files.collect { it.name }.join(' ')
+    def quoted_files = files.collect { f -> "\"${f}\"" }.join(' ')
+    def file_names = files.collect { f -> f.name }.join(' ')
     """
     set -euo pipefail
 

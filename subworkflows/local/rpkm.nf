@@ -37,7 +37,7 @@ workflow RPKM {
     RPKM_FILTER_READS(reads, min_read_length)
     // N = reads given to BOTH DIAMOND searches; gene and marker RPKM share it.
     RPKM_COUNT_READS(RPKM_FILTER_READS.out.reads)
-    ch_read_counts = RPKM_COUNT_READS.out.counts.map { meta, counts -> counts }.collect()
+    ch_read_counts = RPKM_COUNT_READS.out.counts.map { _meta, counts -> counts }.collect()
     ch_versions = RPKM_FILTER_READS.out.versions.mix(RPKM_COUNT_READS.out.versions)
     if (singlem_marker_dbs && singlem_marker_lengths) {
         RPKM_PREBUILT_SINGLEM_MARKERS(singlem_marker_dbs, singlem_marker_lengths)
@@ -59,7 +59,7 @@ workflow RPKM {
         .combine(RPKM_DIAMOND_MAKEDB.out.db)
         .map { meta, read, db -> [ meta, read, db ] }
     RPKM_DIAMOND_GENE(ch_reads_for_gene)
-    RPKM_COLLATE_GENE_BLAST(RPKM_DIAMOND_GENE.out.blast.map { meta, blast -> blast }.collect())
+    RPKM_COLLATE_GENE_BLAST(RPKM_DIAMOND_GENE.out.blast.map { _meta, blast -> blast }.collect())
     ch_versions = ch_versions
         .mix(RPKM_DIAMOND_GENE.out.versions)
         .mix(RPKM_COLLATE_GENE_BLAST.out.versions)
@@ -80,16 +80,16 @@ workflow RPKM {
 
     // --- Expanded catalogue: re-run only the gene-catalogue side, reusing the SingleM
     // marker blast (RPKM_DIAMOND_SINGLEM) and marker lengths computed above ---
-    ch_exp_normalised = Channel.empty()
-    ch_exp_mapped     = Channel.empty()
-    ch_exp_gene_blast = Channel.empty()
+    ch_exp_normalised = channel.empty()
+    ch_exp_mapped     = channel.empty()
+    ch_exp_gene_blast = channel.empty()
     if (expanded_catalogue) {
         RPKM_DIAMOND_MAKEDB_EXPANDED(expanded_catalogue)
         ch_reads_for_gene_exp = RPKM_FILTER_READS.out.reads
             .combine(RPKM_DIAMOND_MAKEDB_EXPANDED.out.db)
             .map { meta, read, db -> [ meta, read, db ] }
         RPKM_DIAMOND_GENE_EXPANDED(ch_reads_for_gene_exp)
-        RPKM_COLLATE_GENE_BLAST_EXPANDED(RPKM_DIAMOND_GENE_EXPANDED.out.blast.map { meta, blast -> blast }.collect())
+        RPKM_COLLATE_GENE_BLAST_EXPANDED(RPKM_DIAMOND_GENE_EXPANDED.out.blast.map { _meta, blast -> blast }.collect())
         RPKM_CALCULATE_EXPANDED(
             RPKM_DIAMOND_SINGLEM.out.blast_dir.collect(),
             ch_marker_lengths,

@@ -36,16 +36,16 @@ workflow GENE_CATALOGUE {
     build_expanded  // bool: also build the expanded (scaffold + reference) catalogue
 
     main:
-    ch_faas = proteins.map    { meta, faa -> faa }.collect()
-    ch_fnas = nucleotides.map { meta, fna -> fna }.collect()
+    ch_faas = proteins.map    { _meta, faa -> faa }.collect()
+    ch_fnas = nucleotides.map { _meta, fna -> fna }.collect()
 
     CATALOGUE_PREP(ch_faas, ch_fnas)
     CDHIT(CATALOGUE_PREP.out.proteins, identities)
     CATALOGUE_CDS(CDHIT.out.catalogue, CATALOGUE_PREP.out.nucleotides)
     CATALOGUE_TABULATE(CDHIT.out.clusters)
 
-    ch_annotations = Channel.empty()
-    ch_versions = Channel.empty()
+    ch_annotations = channel.empty()
+    ch_versions = channel.empty()
         .mix(CATALOGUE_PREP.out.versions)
         .mix(CDHIT.out.versions)
         .mix(CATALOGUE_CDS.out.versions)
@@ -66,13 +66,13 @@ workflow GENE_CATALOGUE {
     }
 
     // --- Expanded catalogue: scaffold proteins + reference-genome proteins ---
-    ch_exp_catalogue   = Channel.empty()
-    ch_exp_cds         = Channel.empty()
-    ch_exp_membership  = Channel.empty()
-    ch_exp_annotations = Channel.empty()
+    ch_exp_catalogue   = channel.empty()
+    ch_exp_cds         = channel.empty()
+    ch_exp_membership  = channel.empty()
+    ch_exp_annotations = channel.empty()
     if (build_expanded) {
-        ch_faas_exp = proteins.mix(ref_proteins).map       { meta, faa -> faa }.collect()
-        ch_fnas_exp = nucleotides.mix(ref_nucleotides).map { meta, fna -> fna }.collect()
+        ch_faas_exp = proteins.mix(ref_proteins).map       { _meta, faa -> faa }.collect()
+        ch_fnas_exp = nucleotides.mix(ref_nucleotides).map { _meta, fna -> fna }.collect()
 
         CATALOGUE_PREP_EXPANDED(ch_faas_exp, ch_fnas_exp)
         CDHIT_EXPANDED(CATALOGUE_PREP_EXPANDED.out.proteins, identities)

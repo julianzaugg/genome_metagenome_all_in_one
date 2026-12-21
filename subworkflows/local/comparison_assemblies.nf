@@ -18,9 +18,9 @@ workflow COMPARISON_ASSEMBLIES {
     samplesheet   // path to CSV: sample, assembly
 
     main:
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
 
-    ch_rows = Channel.fromPath(samplesheet, checkIfExists: true)
+    ch_rows = channel.fromPath(samplesheet, checkIfExists: true)
         .splitCsv(header: true, strip: true)
         .map { row -> [ [id: row.sample.trim()], file(row.assembly, checkIfExists: true) ] }
 

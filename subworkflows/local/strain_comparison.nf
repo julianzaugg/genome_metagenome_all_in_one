@@ -49,7 +49,7 @@ workflow STRAIN_COMPARISON {
     long_reads      // bool — selects the TRACS minimap2 preset
 
     main:
-    ch_versions = Channel.empty()
+    ch_versions = channel.empty()
 
     // Which samples entered the comparison, and from which cohort (main --input or
     // --comparison_reads); published alongside the reference audit table.
@@ -69,12 +69,12 @@ workflow STRAIN_COMPARISON {
         .collect()
         .filter { gs -> gs && gs.size() > 0 }
 
-    ch_instrain_compare  = Channel.empty()
-    ch_instrain_excluded = Channel.empty()
-    ch_instrain_summary  = Channel.empty()
-    ch_tracs_distances   = Channel.empty()
-    ch_tracs_msa_summary = Channel.empty()
-    ch_tracs_clusters   = Channel.empty()
+    ch_instrain_compare  = channel.empty()
+    ch_instrain_excluded = channel.empty()
+    ch_instrain_summary  = channel.empty()
+    ch_tracs_distances   = channel.empty()
+    ch_tracs_msa_summary = channel.empty()
+    ch_tracs_clusters   = channel.empty()
 
     if (run_instrain) {
         // Combined FASTA + .stb, contigs prefixed with their bin name (bins from separate
