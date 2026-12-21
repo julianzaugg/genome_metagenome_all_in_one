@@ -138,6 +138,7 @@ Params not in that table:
 | `--dorado_model` | `dna_r10.4.1_e8.2_400bps_sup@v5.2.0` | Dorado basecalling model, used when basecalling POD5 input. |
 | `--dorado_barcode_kit` | — | Optional Dorado barcode kit name for POD5 basecalling/demux. |
 | `--dorado_device` | `auto` | Dorado `--device` value (`auto`, `cuda:0`, `cpu`, …). |
+| `--dorado_models_dir` | — | Folder of pre-downloaded Dorado models, passed as `--models-directory` to basecaller and polish. Unset: each task downloads its model (needs internet on the GPU node). See [containers.md](containers.md#dorado-models). |
 | `--comparison_manifest` | — | Optional manifest assigning sample/reference rows to comparison groups. See [usage.md](usage.md#isolate-comparison-manifest). Isolate modes only. |
 | `--samples_include` | — | Optional sample id list used only for fallback samplesheet-group comparisons. Isolate modes only. |
 | `--chewbbaca_training_file` | — | Optional chewBBACA/Prodigal training file. Isolate modes only. |

@@ -28,7 +28,7 @@ self-contained for this pipeline, need local images:
 | Image (`<name>.sif`)   | Why a local image | Used by |
 |------------------------|-------------------|---------|
 | `aviary_0.13.3`        | Aviary 0.13.3 requires `pixi` and prebuilt pixi environments; the quay.io biocontainer has the CLI but not `pixi` | metagenome bin recovery |
-| `dorado_1.4.0`         | ONT-proprietary, not on biocontainers (see Dorado SIF below) | Nanopore basecall/polish |
+| `dorado_2.2.0`         | ONT-proprietary, not on biocontainers (see Dorado SIF below) | Nanopore basecall/polish |
 | `genomespot_1.0`       | not packaged on biocontainers | bin growth prediction (optional) |
 
 For the **Illumina-metagenome path**, provide `aviary_0.13.3.sif` when binning is
@@ -160,14 +160,14 @@ it locally from the checked-in recipe, which downloads the official release
 tarball at build time:
 
 ```bash
-apptainer build containers/dorado_1.4.0.sif containers/dorado_1.4.0.def
+apptainer build containers/dorado_2.2.0.sif containers/dorado_2.2.0.def
 ```
 
 **Verify:**
 
 ```bash
-apptainer exec containers/dorado_1.4.0.sif dorado --version
-apptainer exec containers/dorado_1.4.0.sif samtools --version
+apptainer exec containers/dorado_2.2.0.sif dorado --version
+apptainer exec containers/dorado_2.2.0.sif samtools --version
 ```
 
 The build itself needs no GPU — it only downloads and extracts the tarball —
@@ -176,7 +176,7 @@ but it does need network egress to `cdn.oxfordnanoportal.com`.
 **GPU vs CPU.** The Dorado binary bundles its own CUDA runtime and only
 `dlopen`s the driver's `libcuda.so` when it detects a GPU, so:
 - For GPU use, the host needs an NVIDIA driver supporting CUDA driver
-  ≥525.105 (for v1.4.0); GPU passthrough is already handled by
+  ≥525.105 (≥570.26 on newer GPUs; see the dorado README); GPU passthrough is already handled by
   `apptainer.runOptions = '--nv'` in `-profile bunya_gpu`.
 - For CPU-only use (e.g. a local server with no GPU), set
   `--dorado_device cpu` explicitly (the default `auto` may still probe for a
@@ -184,13 +184,37 @@ but it does need network egress to `cdn.oxfordnanoportal.com`.
   case — the `local`/`bunya` profiles are sufficient.
 
 **Rebuild for a newer version:** edit `DORADO_VERSION` in
-`containers/dorado_1.4.0.def`, rebuild to a new filename
+`containers/dorado_2.2.0.def`, rebuild to a new filename
 (`containers/dorado_<version>.sif`), and update the container path in
 `conf/containers.config`'s `DORADO_.*` block — or point at it without editing
 the pipeline via `--dorado_container /path/to/dorado_<version>.sif`.
 
-If your image lives elsewhere, pass `--dorado_container /path/to/dorado_1.4.0.sif`
+If your image lives elsewhere, pass `--dorado_container /path/to/dorado_2.2.0.sif`
 or set that parameter in a profile.
+
+### Dorado models
+
+Basecalling and polishing need a model, which Dorado downloads on first use.
+Without `--dorado_models_dir`, every task downloads its model into its work directory, so the GPU node needs internet access and the download repeats per sample.
+Download the models once instead (on a login node, which has internet), then point the pipeline at the folder:
+
+```bash
+# the basecall model, plus the polish models matching it (_rl: reads without move tables, as
+# the pipeline basecalls them; _rl_mv: reads with move tables, e.g. from MinKNOW)
+for m in dna_r10.4.1_e8.2_400bps_sup@v5.2.0 \
+         dna_r10.4.1_e8.2_400bps_sup@v5.2.0_polish_rl \
+         dna_r10.4.1_e8.2_400bps_sup@v5.2.0_polish_rl_mv; do
+    apptainer exec containers/dorado_2.2.0.sif dorado download --model "$m" --models-directory /path/to/dorado_models
+done
+```
+
+```bash
+--dorado_models_dir /path/to/dorado_models
+```
+
+Reads basecalled with another model need that model's polish models instead (`dorado download --list-yaml` lists them).
+Dorado still downloads into that folder anything missing from it, so let one task fill it before running many in parallel.
+Polishing picks its model from the basecall model recorded in the reads' header tags (`RG`), so the reads must come from Dorado with tags kept; plain FASTQ without them fails with "no basecaller models listed in the header".
 
 ## Apptainer config
 

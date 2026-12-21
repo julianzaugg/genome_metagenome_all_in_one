@@ -17,9 +17,11 @@ process DORADO_BASECALL {
     path 'versions.yml',                               emit: versions
 
     script:
-    def kit = barcode_kit ? "--kit-name ${barcode_kit}" : ''
+    def args = task.ext.args ?: ''
+    def kit  = barcode_kit ? "--kit-name ${barcode_kit}" : ''
     """
     dorado basecaller \\
+        ${args} \\
         --device ${device} \\
         --recursive \\
         --min-qscore 0 \\
@@ -30,7 +32,7 @@ process DORADO_BASECALL {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        dorado: \$(dorado --version 2>&1 | head -1)
+        dorado: \$(dorado --version 2>/dev/null | head -1)
     END_VERSIONS
     """
 
@@ -61,11 +63,14 @@ process DORADO_DEMUX {
         --output-dir demux \\
         --threads ${task.cpus} \\
         ${bam}
-    cat demux/*.fastq | gzip -n > ${meta.id}.fastq.gz
+    # dorado >= 2 nests output as <exp>/<sample>/<run>/fastq_pass/<barcode>/*.fastq
+    find demux -type f -name '*.fastq' | sort > fastq_files.txt
+    [[ -s fastq_files.txt ]] || { echo "ERROR: dorado demux wrote no FASTQ" >&2; exit 1; }
+    xargs -d '\\n' cat < fastq_files.txt | gzip -n > ${meta.id}.fastq.gz
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        dorado: \$(dorado --version 2>&1 | head -1)
+        dorado: \$(dorado --version 2>/dev/null | head -1)
     END_VERSIONS
     """
 
@@ -152,7 +157,7 @@ process DORADO_POLISH {
 
     output:
     tuple val(meta), path("${meta.id}.dorado_polished.fasta"), emit: assembly
-    tuple val(meta), path("${meta.id}.dorado_variants.vcf"),   emit: variants, optional: true
+    tuple val(meta), path("${meta.id}.dorado_variants.vcf.gz"), path("${meta.id}.dorado_variants.vcf.gz.tbi"), emit: variants, optional: true
     tuple val(meta), path("${meta.id}.dorado_aligned.bam"),    emit: bam,      optional: true
     path 'versions.yml',                                       emit: versions
 
@@ -173,13 +178,15 @@ process DORADO_POLISH {
         -o dorado_polish
 
     mv dorado_polish/consensus.fasta ${meta.id}.dorado_polished.fasta
-    if [[ -f dorado_polish/variants.vcf ]]; then
-        mv dorado_polish/variants.vcf ${meta.id}.dorado_variants.vcf
+    # dorado >= 2.2 writes a bgzipped, tabix-indexed VCF
+    if [[ -f dorado_polish/variants.vcf.gz ]]; then
+        mv dorado_polish/variants.vcf.gz     ${meta.id}.dorado_variants.vcf.gz
+        mv dorado_polish/variants.vcf.gz.tbi ${meta.id}.dorado_variants.vcf.gz.tbi
     fi
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        dorado: \$(dorado --version 2>&1 | head -1)
+        dorado: \$(dorado --version 2>/dev/null | head -1)
         samtools: \$(samtools --version | head -1 | sed 's/samtools //')
     END_VERSIONS
     """
@@ -188,7 +195,7 @@ process DORADO_POLISH {
     """
     echo ">${meta.id}" > ${meta.id}.dorado_polished.fasta
     echo "ACGT" >> ${meta.id}.dorado_polished.fasta
-    touch ${meta.id}.dorado_variants.vcf ${meta.id}.dorado_aligned.bam
+    touch ${meta.id}.dorado_variants.vcf.gz ${meta.id}.dorado_variants.vcf.gz.tbi ${meta.id}.dorado_aligned.bam
     echo '"${task.process}": {dorado: stub}' > versions.yml
     """
 }

@@ -11,9 +11,10 @@ From: mambaorg/micromamba:1.5.8
 #
 # The tarball is a self-contained binary (bundles its own CUDA runtime); it
 # only needs the host's NVIDIA driver at run time for GPU use (CUDA driver
-# >=525.105 for v1.4.0), supplied via `apptainer.runOptions = '--nv'`
-# (see conf/bunya_gpu.config). For --device cpu, no GPU driver is needed at
-# all -- Dorado only dlopen's libcuda when a GPU is detected.
+# >=525.105, >=570.26 on newer GPUs; see the dorado README), supplied via
+# `apptainer.runOptions = '--nv'` (see conf/bunya_gpu.config). For --device
+# cpu, no GPU driver is needed at all -- Dorado only dlopen's libcuda when a
+# GPU is detected.
 #
 # samtools is installed alongside Dorado in the same image because
 # DORADO_POLISH pipes `dorado aligner | samtools sort` and then runs
@@ -22,7 +23,7 @@ From: mambaorg/micromamba:1.5.8
 %post
     set -eu
 
-    DORADO_VERSION="1.4.0"
+    DORADO_VERSION="2.2.0"
     DORADO_URL="https://cdn.oxfordnanoportal.com/software/analysis/dorado-${DORADO_VERSION}-linux-x64.tar.gz"
 
     micromamba install -y -n base -c conda-forge -c bioconda \
@@ -45,6 +46,8 @@ From: mambaorg/micromamba:1.5.8
 %environment
     export PATH=/opt/dorado/bin:/opt/conda/bin:$PATH
     export LC_ALL=C
+    # dorado's model downloader cannot find the conda CA bundle on its own
+    export SSL_CERT_FILE=/opt/conda/ssl/cacert.pem
 
 %runscript
     exec dorado "$@"
