@@ -64,4 +64,4 @@ Inspect any repeated number (it is fine only for one family). Update
 - Provide `.sif` paths for bespoke tools — `docs/containers.md`.
 - Set DB params (GTDB-Tk, CheckM2, singlem, bakta, DRAM, geNomad, CheckV, host) or
   run `--mode download_dbs` — `docs/databases.md`.
-- Confirm Bunya account/partition/qos in `conf/bunya*.config`.
+- On Bunya: run Nextflow in a Slurm head job (no apptainer on login nodes); account/QoS via `--slurm_account`/`--slurm_qos` - `docs/bunya.md`.

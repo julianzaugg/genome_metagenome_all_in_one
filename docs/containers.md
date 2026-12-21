@@ -219,7 +219,7 @@ Polishing picks its model from the basecall model recorded in the reads' header 
 ## Apptainer config
 
 `apptainer.enabled = true` and `autoMounts = true` are set globally. The `local`
-and `bunya` profiles set `apptainer.cacheDir` to `${projectDir}/.apptainer_cache`,
+and `bunya` profiles set `apptainer.cacheDir` to `${projectDir}/.apptainer_cache` (on Bunya, `NXF_APPTAINER_CACHEDIR` overrides it),
 so auto-pulled images are cached beside the checked-out pipeline. The
 `bunya_gpu` profile adds `apptainer.runOptions = '--nv'` for GPU passthrough
 (dorado).

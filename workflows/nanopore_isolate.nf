@@ -130,7 +130,7 @@ workflow NANOPORE_ISOLATE {
     GENOME_TAXONOMY_QC(
         ch_assembly.map { meta, fasta -> fasta }.collect(),
         ch_assembly,
-        file(params.gtdbtk_db, checkIfExists: true),
+        params.skip_taxonomy ? [] : file(params.gtdbtk_db, checkIfExists: true),
         optpath(params.genomespot_models),
         optpath(params.dram_db),
         !params.skip_taxonomy,
@@ -144,7 +144,7 @@ workflow NANOPORE_ISOLATE {
 
     ISOLATE_ANNOTATION(
         ch_assembly,
-        file(params.bakta_db, checkIfExists: true),
+        params.skip_annotation ? [] : file(params.bakta_db, checkIfExists: true),
         optpath(params.bakta_reference_proteins),
         optpath(params.amrfinder_db),
         !params.skip_annotation,

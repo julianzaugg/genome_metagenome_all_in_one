@@ -85,7 +85,7 @@
                 "singlem_metapackage": { "type": "string", "description": "SingleM metapackage directory, exported as SINGLEM_METAPACKAGE_PATH for SINGLEM_PIPE read profiling. Metagenome modes only." },
                 "rpkm_singlem_marker_dbs": { "type": "string", "description": "Optional directory of prebuilt SingleM marker DIAMOND .dmnd files for RPKM normalization." },
                 "rpkm_singlem_marker_lengths": { "type": "string", "description": "Optional SingleM marker stats TSV for RPKM normalization; must contain Gene and avg_len columns." },
-                "sylph_db":            { "type": "string", "description": "Sylph database — path or glob of the .syl2db and/or .syldb file(s) to profile against (.syl2db needs sylph >= 1.0)." },
+                "sylph_db":            { "type": "string", "description": "Sylph database - path or glob of the .syl2db and/or .syldb file(s) to profile against (.syl2db needs sylph >= 1.0)." },
                 "sylph_tax_metadata":  { "type": "string", "description": "sylph-tax metadata path/glob matching the selected sylph_db files; set to enable taxonomy + merge." },
                 "bakta_db":            { "type": "string", "description": "Bakta database directory, passed to Bakta's --db flag for isolate/reference annotation. Isolate modes only." },
                 "dram_db":             { "type": "string", "description": "DRAM database directory, used by DRAM_ANNOTATE* processes for gene-catalogue annotation (metagenome modes) and per-bin annotation via run_dram_bins (all modes)." },
@@ -222,7 +222,11 @@
             "properties": {
                 "max_cpus":   { "type": "integer", "default": 16 },
                 "max_memory": { "type": "string", "default": "128.GB", "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(K|M|G|T)?B$" },
-                "max_time":   { "type": "string", "default": "72.h", "pattern": "^(\\d+(\\.\\d+)?\\.?\\s*(s|m|h|d|day)\\s*)+$" }
+                "max_time":   { "type": "string", "default": "72.h", "pattern": "^(\\d+(\\.\\d+)?\\.?\\s*(s|m|h|d|day)\\s*)+$" },
+                "slurm_account":     { "type": "string", "default": "a_ace", "description": "SLURM account for -profile bunya/bunya_gpu jobs." },
+                "slurm_qos":         { "type": "string", "default": "normal", "description": "SLURM QoS for CPU jobs under -profile bunya (Bunya requires one on every job)." },
+                "slurm_gpu_qos":     { "type": "string", "default": "gpu", "description": "SLURM QoS for GPU (dorado) jobs under -profile bunya_gpu." },
+                "bunya_gpu_options": { "type": "string", "default": "--gres=gpu:1 --constraint=cuda40gb --batch=cuda40gb", "description": "SLURM GPU request for dorado jobs under -profile bunya_gpu. The default 40 GB class (A100/H100 MIG slices) queues far less than '--gres=gpu:h100:1'." }
             }
         },
         "generic": {

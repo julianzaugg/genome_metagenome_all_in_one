@@ -148,14 +148,19 @@ workflow ILLUMINA_METAGENOME {
     }
 
     // --- Read profiling (on raw reads, as per the bash workflow) ---
-    ch_sylph_tax_meta = params.sylph_tax_metadata
+    // Check a database only when its step runs: the /srv/db defaults do not exist elsewhere (e.g. Bunya).
+    ch_sylph_db = params.skip_sylph
+        ? Channel.value([])
+        : Channel.fromPath(params.sylph_db, checkIfExists: true).collect()
+    ch_sylph_tax_meta = !params.skip_sylph && params.sylph_tax_metadata
         ? Channel.fromPath(params.sylph_tax_metadata, checkIfExists: true).collect()
         : Channel.value([])
+    singlem_pkg = params.skip_singlem ? [] : file(params.singlem_metapackage, checkIfExists: true)
     READ_PROFILING(
         ch_reads,
-        Channel.fromPath(params.sylph_db, checkIfExists: true).collect(),
+        ch_sylph_db,
         ch_sylph_tax_meta,
-        file(params.singlem_metapackage, checkIfExists: true),
+        singlem_pkg,
         !params.skip_sylph,
         !params.skip_sylph && params.sylph_tax_metadata != null,
         !params.skip_singlem
@@ -456,7 +461,7 @@ workflow ILLUMINA_METAGENOME {
         GENOME_TAXONOMY_QC(
             ch_all_bins,
             AVIARY_COLLECT_BINS.out.bins.flatten().map { b -> [ [id: b.baseName], b ] },
-            file(params.gtdbtk_db, checkIfExists: true),
+            params.skip_taxonomy ? [] : file(params.gtdbtk_db, checkIfExists: true),
             optpath(params.genomespot_models),
             optpath(params.dram_db),
             !params.skip_taxonomy,
@@ -546,10 +551,12 @@ workflow ILLUMINA_METAGENOME {
             params.skip_host_removal ? Channel.value([]) : ch_cleanifier_index,
             !params.skip_sylph,
             !params.skip_sylph && params.sylph_tax_metadata != null,
-            Channel.fromPath(params.sylph_db, checkIfExists: true).collect(),
+            ch_sylph_db,
             ch_sylph_tax_meta,
             !params.skip_singlem,
-            file(params.singlem_metapackage, checkIfExists: true),
+            // also feeds the gene-catalogue RPKM markers unless prebuilt ones are given
+            (!params.skip_singlem || (!params.skip_gene_catalogue && !(params.rpkm_singlem_marker_dbs && params.rpkm_singlem_marker_lengths)))
+                ? file(params.singlem_metapackage, checkIfExists: true) : [],
             !params.skip_dereplication && !params.skip_read_mapping,
             ch_reps,
             !params.skip_mapping_assessment,

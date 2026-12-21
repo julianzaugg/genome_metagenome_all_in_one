@@ -35,16 +35,15 @@ nextflow run . -profile local --mode illumina_metagenome \
   --input samplesheet.csv --outdir results \
   --host_ref /srv/db/host/host.fa.gz
 
-# Real run on Bunya; pass Bunya-visible DB/reference paths
-nextflow run . -profile bunya --mode illumina_metagenome \
-  --input samplesheet.csv --outdir /scratch/project/a_ace/$USER/gmaio_results \
-  --host_ref /scratch/project/a_ace/db/host/host.fa.gz
+# Real run on Bunya: inside a Slurm head job, never on a login node
+# (template: assets/bunya/run_gmaio.slurm; see docs/bunya.md)
+sbatch assets/bunya/run_gmaio.slurm
 ```
 
 ## Profiles
 
-- `bunya` — Bunya HPC, SLURM executor, account `a_ace` (primary target).
-- `bunya_gpu` — adds H100 GPU resources for dorado steps (`gpu_cuda`, `gpu` qos).
+- `bunya` - Bunya HPC, SLURM executor (primary target); account and QoS from `--slurm_account` (default `a_ace`) and `--slurm_qos` (default `normal`). See [docs/bunya.md](docs/bunya.md).
+- `bunya_gpu` - adds GPU jobs for the dorado steps (`gpu_cuda`, `gpu` QoS; GPU request from `--bunya_gpu_options`).
 - `local` — the `/srv` Linux server (local executor).
 - `test` — tiny resources + bundled mini data for development.
 

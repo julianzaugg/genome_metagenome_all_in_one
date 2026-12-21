@@ -8,7 +8,7 @@ nextflow run . -profile <profile> --mode <mode> --input samplesheet.csv --outdir
 
 - `--mode` — one of `illumina_metagenome`, `nanopore_metagenome`,
   `illumina_isolate`, `nanopore_isolate`, or `download_dbs`.
-- `-profile` — `bunya` (primary), `bunya_gpu` (adds H100 for dorado), `local`
+- `-profile` - `bunya` (primary, see [bunya.md](bunya.md)), `bunya_gpu` (adds GPUs for dorado), `local`
   (the `/srv` server), or `test` (tiny, self-contained, for `-stub`).
 - `--input` — samplesheet (below). Not needed for `download_dbs`.
 

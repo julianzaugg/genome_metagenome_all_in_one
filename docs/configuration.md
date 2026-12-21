@@ -15,7 +15,7 @@ one-off settings on the command line.
 | **`conf/modules.config`** | Per-process **tool flags** (`ext.args`) and **output locations** (`publishDir`, the numbered dirs). | To change a tool's flags or where outputs land. **This is where tool options live — never hard-code them in a module.** |
 | **`conf/containers.config`** | Per-process **container image** (quay.io URI or local `.sif`). | To change an image version/source, or point a bespoke tool at your `.sif`. |
 | **`conf/local.config`** | The **`local` profile** — your `/srv` server: executor, CPU/mem ceilings, project-local container/cache paths, and **database paths**. | **Yes — this is your main setup file for the local server.** |
-| **`conf/bunya.config`** / **`conf/bunya_gpu.config`** | The **`bunya`** profiles — SLURM account/partition/qos, project-local container/cache paths, GPU options. | Yes, if you run on Bunya (confirm account/qos). |
+| **`conf/bunya.config`** / **`conf/bunya_gpu.config`** | The **`bunya`** profiles - SLURM executor settings, per-task `$TMPDIR` scratch, container cache, GPU jobs. Account, QoS and GPU request are parameters. | Rarely; set `--slurm_account`/`--slurm_qos` instead. |
 | **`conf/test.config`** | The **`test`** profile — tiny resources + stub data for `-stub` wiring checks. | No (leave as-is). |
 | **`assets/schema_input.json`** | Allowed **samplesheet** columns + validation. | Only if you change the samplesheet format. |
 | **`docs/*.md`** | Documentation only. | Editing these changes **nothing** in the pipeline. |
@@ -31,7 +31,7 @@ one-off settings on the command line.
 | Change an **output folder name/number** | `conf/modules.config` (`publishDir`) |
 | Give a step **more CPU/RAM/time** | `conf/base.config` (its `withLabel` tier) — or `--max_cpus/--max_memory` |
 | Turn a **step on/off** | a `--skip_*` / `--run_*` flag — see [parameters.md](parameters.md) for the full per-mode list |
-| Set **SLURM account/partition** | `conf/bunya.config` |
+| Set **SLURM account/QoS** | `--slurm_account`, `--slurm_qos`, `--slurm_gpu_qos` |
 | Where bespoke **`.sif` images live** | `conf/local.config` / `conf/bunya.config` (`container_base`, default `<projectDir>/containers`) |
 
 ## Minimum setup to run on the local server
@@ -59,33 +59,18 @@ instead of `--host_ref`.
 
 ## Minimum setup to run on Bunya
 
-1. **`conf/bunya.config`** — confirm `--account`, queue/partition and resource
-   ceilings for your allocation. Container images default to project-local
-   `containers/` and `.apptainer_cache/`.
-2. **Database paths** — Bunya jobs cannot use `/srv/db` unless that path is mounted
-   on the cluster. Pass Bunya-visible paths on the command line, or create a small
-   site/profile config that overrides the DB params from [databases.md](databases.md).
-3. **Host removal** — pass either a Bunya-visible `--cleanifier_db` prebuilt index
-   or a Bunya-visible `--host_ref` FASTA. Building the index from FASTA can be
-   expensive; reuse a published `.filter` for repeated runs.
-4. **Work/output locations** — put `--outdir` on project/scratch storage, not a
-   login-node home directory.
-5. Run:
+See [bunya.md](bunya.md) for the full guide.
+In short:
 
-```bash
-nextflow run . -profile bunya --mode illumina_metagenome \
-  --input s.csv \
-  --outdir /scratch/project/a_ace/$USER/gmaio_results \
-  --host_ref /scratch/project/a_ace/db/host/host.fa.gz \
-  --gtdbtk_db /scratch/project/a_ace/db/gtdbtk/official/release226 \
-  --checkm2_db /scratch/project/a_ace/db/checkm2_data/1.0.2/CheckM2_database \
-  --singlem_metapackage /scratch/project/a_ace/db/singlem_packages/S6.5.0.GTDB_r232.metapackage_20260319.smpkg.zb \
-  --sylph_db /scratch/project/a_ace/db/sylph/gtdb-r232-c200-dbv2.syl2db \
-  --dram_db /scratch/project/a_ace/db/DRAM_1.4.6
-```
-
-Add the other DB overrides from [databases.md](databases.md) if their defaults are
-not visible on Bunya.
+1. Run Nextflow inside a Slurm head job, never on a login node: Apptainer exists only on compute nodes.
+   [`assets/bunya/run_gmaio.slurm`](../assets/bunya/run_gmaio.slurm) is a template.
+2. **Account and QoS** - `--slurm_account` (default `a_ace`), `--slurm_qos` (default `normal`), and for GPU jobs `--slurm_gpu_qos` and `--bunya_gpu_options`.
+3. **Database paths** - the `/srv/db` defaults do not exist on Bunya.
+   Pass Bunya paths on the command line (the template does) or in a small config given with `-c`; see [databases.md](databases.md).
+4. **Host removal** - pass either a prebuilt `--cleanifier_db` index or a `--host_ref` FASTA on Bunya.
+   Building the index from FASTA is expensive; reuse a published `.filter` for repeated runs.
+5. **Work and output locations** - on scratch, never `/home` (50 GB).
+   `/scratch/user/$USER` holds only 300 GB, so put large runs on a scratch project with room; each task itself runs in its node's `$TMPDIR`.
 
 Anything you want different for a single run, append as `--flag value` — no file
 edit needed.
