@@ -70,7 +70,7 @@ In short:
 4. **Host removal** - pass either a prebuilt `--cleanifier_db` index or a `--host_ref` FASTA on Bunya.
    Building the index from FASTA is expensive; reuse a published `.filter` for repeated runs.
 5. **Work and output locations** - on scratch, never `/home` (50 GB).
-   `/scratch/user/$USER` holds only 300 GB, so put large runs on a scratch project with room; each task itself runs in its node's `$TMPDIR`.
+   `/scratch/user/$USER` holds only 300 GB, so put large runs on a scratch project with room; each task itself runs in its job's `$TMPDIR`.
 
 Anything you want different for a single run, append as `--flag value` — no file
 edit needed.

@@ -33,13 +33,17 @@ export NXF_HOME=$REPO/.nextflow NXF_APPTAINER_CACHEDIR=$REPO/.apptainer_cache \
 mkdir -p $RUN && cd $RUN
 
 # The work dir must be on shared scratch (task jobs run on other nodes); each task itself
-# runs in its node's $TMPDIR (--task_scratch true, the bunya default) and copies back only its outputs.
+# runs in its job's $TMPDIR (--task_scratch true, the bunya default) and copies back only its outputs.
 $NF run $REPO -profile bunya -ansi-log false -resume \
     --mode illumina_metagenome --input $RUN/samplesheet.csv \
     --outdir $RUN/results -w $RUN/work \
     --host_ref $DB/host/host.fa.gz \
-    --gtdbtk_db $DB/gtdbtk/release226 \
-    --checkm2_db $DB/CheckM2_database \
+    --gtdbtk_db $DB/gtdbtk/release232 \
+    --checkm2_db $DB/checkm2/uniref100.KO.1.dmnd \
+    --checkm1_db $DB/checkm1 \
+    --eggnog_db $DB/eggnog/5.0 \
+    --genomad_db $DB/genomad/genomad_db_v1.9 \
+    --checkv_db $DB/checkv/checkv-db-v1.5 \
     --singlem_metapackage $DB/singlem/S6.5.0.GTDB_r232.metapackage_20260319.smpkg.zb \
     --sylph_db $DB/sylph/gtdb-r232-c200-dbv2.syl2db \
     --sylph_tax_metadata $DB/sylph/gtdb_r232_metadata.tsv.gz \

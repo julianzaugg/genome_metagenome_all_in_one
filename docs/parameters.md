@@ -36,7 +36,7 @@ default.
 | `--skip_assembly` | `false` | Assembly: metaSPAdes (`illumina_metagenome`), Shovill (`illumina_isolate`), myloasm (`nanopore_metagenome`), Autocycler (`nanopore_isolate`). Downstream binning/mapping/gene-catalogue steps get an empty assembly channel if skipped. |
 | `--skip_checkm` | `false` | CheckM2 completeness/contamination prediction. Required to be `false` when using `--reference_genomes`. |
 | `--skip_taxonomy` | `false` | GTDB-Tk classification (+ name restoration for reference genomes). Must be `false` for `--reference_genomes_taxonomy`, `--marker_tree_include_references`, and `--run_marker_tree` to take effect. |
-| `--skip_annotation` | `false` | Metagenome modes: DRAM annotation of the gene catalogue. Isolate modes: Bakta + MLST + AMRFinderPlus + ISEScan together — these four can't be toggled independently in isolate modes. Conflicts with `--skip_comparative false` in isolate modes (comparative analysis needs Bakta's GFF/FAA output). |
+| `--skip_annotation` | `false` | Metagenome modes: DRAM annotation of the gene catalogue (`--dram_db` is not needed when this is skipped and `--run_dram_bins` is false). Isolate modes: Bakta + MLST + AMRFinderPlus + ISEScan together — these four can't be toggled independently in isolate modes. Conflicts with `--skip_comparative false` in isolate modes (comparative analysis needs Bakta's GFF/FAA output). |
 | `--skip_mobile_elements` | `false` | The whole mobile-elements subworkflow: geNomad virus/plasmid prediction, CheckV quality assessment, and ANI-based clustering of both. |
 | `--skip_read_mapping` | `false` | CoverM contig-level read mapping to sample assemblies (all modes), and in metagenome modes, CoverM genome-level mapping to representative/HQ/dereplicated genome sets. |
 | `--skip_mapping_assessment` | `false` | The bases-mapped / percent-of-sequenced-bases metrics (`MAPPING_ASSESS`) computed alongside every CoverM read-mapping step above. Has no effect if `--skip_read_mapping` is set (there is nothing to assess). See `docs/output.md` for the metrics themselves. |
@@ -162,7 +162,7 @@ These three are accepted (they validate and won't error) but have no effect
 | `--max_cpus` | `16` | CPU ceiling applied to every process via `process.resourceLimits`. |
 | `--max_memory` | `128.GB` | Memory ceiling applied to every process. |
 | `--max_time` | `72.h` | Time ceiling applied to every process. |
-| `--task_scratch` | `false` (`bunya`: `true`) | Where each task runs while working: `true` = the node's `$TMPDIR`, copying only declared outputs back to the work directory; `false` = directly in its work directory; or a path, in which each task gets a temporary folder. |
+| `--task_scratch` | `false` (`bunya`: `true`) | Where each task runs while working: `true` = the job's `$TMPDIR`, copying only declared outputs back to the work directory; `false` = directly in its work directory; or a path, in which each task gets a temporary folder. |
 
 Finer-grained tuning (per-label CPU/memory in `conf/base.config`, or
 tool-specific `ext.args` in `conf/modules.config` that aren't exposed as a

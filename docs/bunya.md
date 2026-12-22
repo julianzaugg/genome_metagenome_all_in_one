@@ -35,10 +35,11 @@ The profile submits at most 30 jobs a minute, keeps at most 100 queued, checks t
 | `/home/$USER` | 50 GB | not for data, runs or caches |
 | `/scratch/user/$USER` | 300 GB (5 TB for at most 2 weeks) | small runs, the pipeline checkout, image caches |
 | `/scratch/project/<name>` | per project | large runs and shared databases |
-| `$TMPDIR` | node-local, per job, deleted at job end | each task's working files (automatic) |
+| `$TMPDIR` | `/scratch/temp/<jobid>`: shared scratch, per job, deleted at job end | each task's working files (automatic) |
 
-The `bunya` profile sets `--task_scratch true`: each task runs in its node's `$TMPDIR` (a private folder on local disk that Slurm creates for every job and deletes at its end) and copies back only its declared outputs to the work directory.
-Tools' temporary files therefore never count against scratch quotas or load the shared filesystem.
+The `bunya` profile sets `--task_scratch true`: each task runs in its job's `$TMPDIR` (a private folder on shared scratch that Slurm creates for every job and deletes at its end) and copies back only its declared outputs to the work directory.
+Tools' temporary files therefore stay out of the work directory and its project's file and space quotas.
+It is not local disk, so they still load the shared filesystem (checked 2026-12-22; a node's own disk is `/tmp`).
 `--task_scratch false` runs each task directly in its work directory instead, which keeps everything a task wrote (useful for debugging); `--task_scratch <path>` gives each task a temporary folder inside that path.
 The work directory itself must be on shared scratch, because task jobs run on other nodes than the head job.
 A metagenome run's work directory easily outgrows `/scratch/user`'s 300 GB: put `-w` and `--outdir` on a scratch project with room, and delete `work/` once the results are checked.
