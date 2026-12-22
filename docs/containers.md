@@ -27,11 +27,11 @@ self-contained for this pipeline, need local images:
 
 | Image (`<name>.sif`)   | Why a local image | Used by |
 |------------------------|-------------------|---------|
-| `aviary_0.13.3`        | Aviary 0.13.3 requires `pixi` and prebuilt pixi environments; the quay.io biocontainer has the CLI but not `pixi` | metagenome bin recovery |
+| `aviary_0.14.0`        | Aviary 0.14.0 requires `pixi` and prebuilt pixi environments; the quay.io biocontainer has the CLI but not `pixi` | metagenome bin recovery |
 | `dorado_2.2.0`         | ONT-proprietary, not on biocontainers (see Dorado SIF below) | Nanopore basecall/polish |
 | `genomespot_1.0`       | not packaged on biocontainers | bin growth prediction (optional) |
 
-For the **Illumina-metagenome path**, provide `aviary_0.13.3.sif` when binning is
+For the **Illumina-metagenome path**, provide `aviary_0.14.0.sif` when binning is
 enabled. Host removal still uses the `cleanifier` biocontainer. Supply either a
 prebuilt `--cleanifier_db` index or a FASTA with `--host_ref` so the pipeline can
 build the index. For Nanopore POD5 basecalling or Dorado polishing, you'll also
@@ -44,11 +44,13 @@ polishing.
 > shared image directory.
 
 Caveats:
-- **Aviary** 0.13.3 calls `pixi run` from inside its Snakemake rules. Do not use
-  `quay.io/biocontainers/aviary:0.13.0--pyhdfd78af_0` for `AVIARY_RECOVER`; it
-  fails with `pixi: command not found`. Build the upstream-style image, convert
-  it to `aviary_0.13.3.sif`, and place it under `params.container_base`, or pass
-  `--aviary_container /path/to/aviary_0.13.3.sif`.
+- **Aviary** 0.14.0 calls `pixi run` from inside its Snakemake rules. Do not use
+  `quay.io/biocontainers/aviary:0.14.0--pyhdfd78af_0` for `AVIARY_RECOVER`; the bioconda package
+  still lacks `pixi`, so it fails with `pixi: command not found`. Pull the
+  upstream-style image as `aviary_0.14.0.sif` (see below) and place it under
+  `params.container_base`, or pass `--aviary_container /path/to/aviary_0.14.0.sif`.
+- **Aviary** 0.14.0 runs MetaCAT as a default binner (alongside Rosella, SemiBin,
+  MetaBAT1/2, VAMB and QuickBin); gmaio keeps that default.
 - **CHECKV_CLUSTER** uses the same Galaxy CheckV SIF as `CHECKV_ENDTOEND` for
   blast+ plus the vendored stdlib `anicalc.py`/`aniclust.py`. The standalone
   `blast` image does not ship Python in all builds.
@@ -59,7 +61,8 @@ Caveats:
 
 The image is maintained at
 [julianzaugg/aviary](https://github.com/julianzaugg/aviary) and built
-automatically by GitHub Actions on every `v*` tag push or manual trigger.
+by GitHub Actions on a manual trigger (a `v*` tag push also triggers it, but in the
+fork that also runs the PyPI publish workflow, so use the manual trigger).
 It installs pixi, clones the upstream aviary repo, pip-installs
 `aviary-genome`, runs `aviary build` to pre-build all non-GPU pixi
 environments, and bakes the conda env PATH into a static `/entrypoint.sh`
@@ -69,14 +72,14 @@ so aviary starts without pixi at the outer level.
 
 ```bash
 # On the machine where the SIF will be used (e.g. page, Bunya)
-apptainer pull docker://julianzaugg/aviary:0.13.3
-mv aviary_0.13.3.sif /path/to/gmaio/containers/
+apptainer pull docker://julianzaugg/aviary:0.14.0
+mv aviary_0.14.0.sif /path/to/gmaio/containers/
 ```
 
 **Verify:**
 
 ```bash
-apptainer run containers/aviary_0.13.3.sif --help
+apptainer run containers/aviary_0.14.0.sif --help
 ```
 
 **Rebuild the Docker image** (e.g. to update the aviary version):
@@ -86,6 +89,9 @@ apptainer run containers/aviary_0.13.3.sif --help
 2. Commit and push to `main`
 3. Go to Actions → "Build and push Docker image" → Run workflow → enter the new tag
 4. Re-pull the SIF on the compute host
+
+Upstream Aviary publishes `ghcr.io/snh-star/aviary:<version>`, but only up to v0.13.3 so far.
+The plan is to switch to that image (and retire the fork) once a tag >= 0.14.0 exists there.
 
 **Runtime notes:**
 
@@ -106,7 +112,7 @@ apptainer run containers/aviary_0.13.3.sif --help
   from commit `21db7ff` onward include it. For older SIFs, add
   `runOptions = '--bind /usr/bin/ps:/usr/bin/ps'` to the `apptainer {}` block.
 
-If your image lives elsewhere, pass `--aviary_container /path/to/aviary_0.13.3.sif`
+If your image lives elsewhere, pass `--aviary_container /path/to/aviary_0.14.0.sif`
 or set that parameter in a profile.
 
 ### TRACS image

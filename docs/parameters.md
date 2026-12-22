@@ -19,7 +19,7 @@ that would otherwise surprise you at runtime. For database setup see
 | `--outdir` | `results` | Output directory. |
 | `--publish_dir_mode` | `copy` | Nextflow `publishDir` mode (`symlink`, `link`, `copy`, `move`, …). |
 | `--container_base` | — | Directory holding local `.sif` images for bespoke tools (Aviary, Dorado, GenomeSPOT). See [containers.md](containers.md). |
-| `--aviary_container` | — | Optional explicit Aviary `.sif` path; if unset, `${container_base}/aviary_0.13.3.sif` is used. |
+| `--aviary_container` | — | Optional explicit Aviary `.sif` path; if unset, `${container_base}/aviary_0.14.0.sif` is used. |
 | `--tracs_container` | — | Optional TRACS image URI or `.sif` path; if unset the quay.io `tracs:1.1.4` biocontainer is used. Use TRACS >= 1.1.2: older builds were compiled with `-march=native` and crash with exit 132 on older CPUs. See [containers.md](containers.md). |
 
 ## Step toggles, by mode

@@ -27,19 +27,19 @@ process AVIARY_RECOVER {
     script:
     def args             = task.ext.args ?: '--skip-singlem'
     def long_read_type   = task.ext.long_read_type ?: 'ont'
-    def reads_arg        = meta.single_end ? "--longreads ${reads} --long-read-type ${long_read_type}" : "-1 ${reads[0]} -2 ${reads[1]}"
+    def reads_arg        = meta.single_end ? "--longreads ${reads} --longread-type ${long_read_type}" : "-1 ${reads[0]} -2 ${reads[1]}"
     def extra_binners    = params.aviary_extra_binners ? "--extra-binners ${params.aviary_extra_binners}" : ''
-    def aviary_container_hint = params.aviary_container ?: "${params.container_base}/aviary_0.13.3.sif"
+    def aviary_container_hint = params.aviary_container ?: "${params.container_base}/aviary_0.14.0.sif"
     """
     if ! command -v pixi >/dev/null 2>&1; then
         cat >&2 <<'EOF'
-ERROR: Aviary 0.13.3 requires pixi inside the AVIARY_RECOVER runtime image.
-The quay.io/biocontainers/aviary:0.13.0--pyhdfd78af_0 image contains the Aviary
-CLI but not pixi, so Aviary's internal Snakemake rules fail with:
+ERROR: Aviary 0.14.0 requires pixi inside the AVIARY_RECOVER runtime image.
+The quay.io/biocontainers/aviary biocontainer contains the Aviary CLI but not
+pixi, so Aviary's internal Snakemake rules fail with:
   /usr/bin/bash: line 1: pixi: command not found
 
-Build/provide an upstream-style Aviary SIF with pixi and prebuilt Aviary
-environments, then set --aviary_container if it is not at:
+Pull docker://julianzaugg/aviary:0.14.0 (pixi + prebuilt environments; see
+docs/containers.md), then set --aviary_container if it is not at:
   ${aviary_container_hint}
 EOF
         exit 127
@@ -83,10 +83,10 @@ EOF
         --assembly ${assembly} \\
         ${reads_arg} \\
         --output ${meta.id} \\
-        --max_threads ${task.cpus} \\
-        --pplacer_threads ${Math.max(1, (task.cpus as int).intdiv(2))} \\
-        --max_memory ${task.memory.toGiga()} \\
-        --gtdb_path "\${gtdb_abs}" \\
+        --max-threads ${task.cpus} \\
+        --pplacer-threads ${Math.max(1, (task.cpus as int).intdiv(2))} \\
+        --max-memory ${task.memory.toGiga()} \\
+        --gtdb-path "\${gtdb_abs}" \\
         --checkm2-db-path "\${checkm2_dmnd}" \\
         --eggnog-db-path "\${eggnog_abs}" \\
         2>&1 | tee aviary_recover.log
