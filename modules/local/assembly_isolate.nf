@@ -64,12 +64,12 @@ process MYLOASM {
         --output-dir ${meta.id} \\
         ${reads}
 
-    assembly=\$(find ${meta.id} -type f \\( -name '*.fasta' -o -name '*.fa' -o -name '*.fna' \\) | head -1)
-    if [[ -z "\$assembly" ]]; then
-        echo "MYLOASM did not produce a FASTA assembly" >&2
+    # The primary assembly; other FASTAs (alternate_assemblies/, 3-mapping/) are not it.
+    if [[ ! -f ${meta.id}/assembly_primary.fa ]]; then
+        echo "MYLOASM did not produce ${meta.id}/assembly_primary.fa" >&2
         exit 1
     fi
-    cp "\$assembly" ${meta.id}.scaffolds.fasta
+    cp ${meta.id}/assembly_primary.fa ${meta.id}.scaffolds.fasta
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -82,7 +82,7 @@ process MYLOASM {
     mkdir -p ${meta.id}
     echo ">${meta.id}_contig1" > ${meta.id}.scaffolds.fasta
     echo "ACGTACGT" >> ${meta.id}.scaffolds.fasta
-    cp ${meta.id}.scaffolds.fasta ${meta.id}/assembly.fasta
+    cp ${meta.id}.scaffolds.fasta ${meta.id}/assembly_primary.fa
     echo '"${task.process}": {myloasm: stub}' > versions.yml
     """
 }
