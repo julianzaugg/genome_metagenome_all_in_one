@@ -205,11 +205,9 @@ Without `--dorado_models_dir`, every task downloads its model into its work dire
 Download the models once instead (on a login node, which has internet), then point the pipeline at the folder:
 
 ```bash
-# the basecall model, plus the polish models matching it (_rl: reads without move tables, as
-# the pipeline basecalls them; _rl_mv: reads with move tables, e.g. from MinKNOW)
+# the basecall model, plus the bacterial polish model (used for every basecall model)
 for m in dna_r10.4.1_e8.2_400bps_sup@v5.2.0 \
-         dna_r10.4.1_e8.2_400bps_sup@v5.2.0_polish_rl \
-         dna_r10.4.1_e8.2_400bps_sup@v5.2.0_polish_rl_mv; do
+         dna_r10.4.1_e8.2_400bps_polish_bacterial_methylation@v2.0; do
     apptainer exec containers/dorado_2.2.0.sif dorado download --model "$m" --models-directory /path/to/dorado_models
 done
 ```
@@ -218,9 +216,9 @@ done
 --dorado_models_dir /path/to/dorado_models
 ```
 
-Reads basecalled with another model need that model's polish models instead (`dorado download --list-yaml` lists them).
+The pipeline polishes with `--bacteria`; to use the model matching the basecaller instead, override `ext.args` of `DORADO_POLISH` and download that model (`dorado download --list-yaml` lists them).
 Dorado still downloads into that folder anything missing from it, so let one task fill it before running many in parallel.
-Polishing picks its model from the basecall model recorded in the reads' header tags (`RG`), so the reads must come from Dorado with tags kept; plain FASTQ without them fails with "no basecaller models listed in the header".
+Polishing needs the basecall model recorded in the reads' header tags (`RG`), so the reads must come from Dorado with tags kept; plain FASTQ without them fails with "no basecaller models listed in the header".
 
 ## Apptainer config
 

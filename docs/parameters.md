@@ -81,7 +81,7 @@ default.
 | Param | Default | What it skips/enables |
 |-------|---------|------------------------|
 | `--skip_porechop` | `false` | Porechop adapter trimming inside long-read QC. |
-| `--skip_dorado_polish` | `false` | Dorado long-read consensus polishing after assembly (Autocycler in isolate mode, myloasm in metagenome mode). |
+| `--skip_dorado_polish` | `false` | Dorado long-read consensus polishing with its bacterial model (`--bacteria`) after assembly (Autocycler in isolate mode, myloasm in metagenome mode). |
 | `--force_dorado_basecalling` | `false` | Forces POD5 → Dorado basecalling even when direct long-read FASTQ is also supplied for a sample. |
 | `--skip_polypolish` | `false` | Polypolish short-read polishing of the long-read assembly, for samples that also carry `fastq_1`/`fastq_2` (others pass through). `nanopore_isolate`: after Dorado polish, before DNAapler. `nanopore_metagenome`: after Dorado polish, before Aviary, with `--careful`; short reads are used for nothing else in that mode. |
 
