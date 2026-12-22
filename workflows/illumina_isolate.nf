@@ -89,7 +89,7 @@ workflow ILLUMINA_ISOLATE {
         ch_assembly,
         params.skip_taxonomy ? [] : file(params.gtdbtk_db, checkIfExists: true),
         optpath(params.genomespot_models),
-        optpath(params.dram_db),
+        params.run_dram_bins ? optpath(params.dram_db) : [],
         !params.skip_taxonomy,
         params.run_genomespot,
         params.run_barrnap,
